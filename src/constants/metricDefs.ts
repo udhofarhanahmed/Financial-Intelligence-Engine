@@ -1,0 +1,25 @@
+import { MetricDefinition } from '../types';
+
+export const METRIC_DEFS: MetricDefinition[] = [
+  { key: "currentRatio", label: "Current Ratio", cat: "Liquidity", formula: "Current Assets / Current Liabilities", good: ">= 2.0", warn: "1.0–2.0", bad: "< 1.0" },
+  { key: "quickRatio", label: "Quick Ratio", cat: "Liquidity", formula: "(Current Assets – Inventory) / Current Liabilities" },
+  { key: "cashRatio", label: "Cash Ratio", cat: "Liquidity", formula: "Cash / Current Liabilities" },
+  { key: "workingCapital", label: "Working Capital", cat: "Liquidity", formula: "Current Assets – Current Liabilities" },
+  { key: "grossMargin", label: "Gross Margin", cat: "Profitability", formula: "(Revenue – COGS) / Revenue" },
+  { key: "operatingMargin", label: "Operating Margin", cat: "Profitability", formula: "Operating Income / Revenue" },
+  { key: "netMargin", label: "Net Margin", cat: "Profitability", formula: "Net Income / Revenue" },
+  { key: "roa", label: "Return on Assets", cat: "Profitability", formula: "Net Income / Total Assets" },
+  { key: "roe", label: "Return on Equity", cat: "Profitability", formula: "Net Income / Shareholders' Equity" },
+  { key: "ebitdaMargin", label: "EBITDA Margin", cat: "Profitability", formula: "EBITDA / Revenue" },
+  { key: "debtToEquity", label: "Debt-to-Equity", cat: "Leverage", formula: "Total Debt / Shareholders' Equity" },
+  { key: "debtToAssets", label: "Debt-to-Assets", cat: "Leverage", formula: "Total Debt / Total Assets" },
+  { key: "interestCoverage", label: "Interest Coverage", cat: "Leverage", formula: "EBIT / Interest Expense" },
+  { key: "netDebt", label: "Net Debt", cat: "Leverage", formula: "Total Debt – Cash" },
+  { key: "assetTurnover", label: "Asset Turnover", cat: "Efficiency", formula: "Revenue / Total Assets" },
+  { key: "inventoryTurnover", label: "Inventory Turnover", cat: "Efficiency", formula: "COGS / Inventory" },
+  { key: "receivablesTurnover", label: "Receivables Turnover", cat: "Efficiency", formula: "Revenue / Accounts Receivable" },
+  { key: "revenueGrowth", label: "Revenue Growth", cat: "Growth", formula: "(Current – Previous) / Previous" },
+  { key: "netIncomeGrowth", label: "Net Income Growth", cat: "Growth", formula: "(Current – Previous) / Previous" },
+  { key: "altmanZ", label: "Altman Z-Score", cat: "Advanced", formula: "1.2(WC/TA) + 1.4(RE/TA) + 3.3(EBIT/TA) + 0.6(MV/TL) + S/TA" },
+  { key: "freeCashFlow", label: "Free Cash Flow", cat: "Advanced", formula: "Operating Cash Flow – CapEx" },
+];
