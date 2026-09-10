@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { SlidersHorizontal, RefreshCcw, TrendingUp, TrendingDown, BookmarkPlus, Check } from 'lucide-react';
+import { SlidersHorizontal, RefreshCcw, TrendingUp, TrendingDown, BookmarkPlus, Check, Trash2 } from 'lucide-react';
 import { HealthGauge } from '../ui/HealthGauge';
 import { calculateMetrics } from '../../utils/financial';
 import { applyMapping } from '../../utils/mapping';
@@ -251,9 +251,9 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
             ))}
           </div>
 
-          {/* Save Scenario Form */}
+          {/* Save Scenario Form & Saved Scenarios List */}
           <div className="pt-4 border-t border-slate-700/60 space-y-3">
-            <label className="text-xs font-medium text-slate-400">Save Scenario</label>
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">Save Scenario Model</label>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -274,7 +274,8 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
                       params: adjustments,
                       createdAt: new Date().toISOString(),
                     };
-                    localStorage.setItem('fie_saved_scenarios', JSON.stringify([newScenario, ...saved]));
+                    const updated = [newScenario, ...saved];
+                    localStorage.setItem('fie_saved_scenarios', JSON.stringify(updated));
                     setScenarioName('');
                     setSavedSuccess(true);
                     setTimeout(() => setSavedSuccess(false), 2500);
@@ -282,12 +283,63 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
                     console.error('Failed to save scenario', e);
                   }
                 }}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0"
               >
                 {savedSuccess ? <Check size={13} className="text-emerald-300" /> : <BookmarkPlus size={13} />}
                 <span>{savedSuccess ? 'Saved!' : 'Save'}</span>
               </button>
             </div>
+
+            {/* Saved Scenarios Selector */}
+            {(() => {
+              try {
+                const savedList = JSON.parse(localStorage.getItem('fie_saved_scenarios') || '[]');
+                if (savedList.length === 0) return null;
+
+                return (
+                  <div className="pt-2 space-y-1.5">
+                    <span className="text-[11px] font-medium text-slate-400">Load Saved Scenario:</span>
+                    <div className="space-y-1 max-h-36 overflow-y-auto">
+                      {savedList.map((scen: any) => (
+                        <div
+                          key={scen.id}
+                          className="flex items-center justify-between bg-slate-900/80 border border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs hover:border-slate-600"
+                        >
+                          <button
+                            onClick={() => {
+                              if (scen.params) {
+                                setAdjustments(scen.params);
+                              }
+                              if (scen.company && companies.includes(scen.company)) {
+                                setSelectedCompany(scen.company);
+                              }
+                            }}
+                            className="text-left flex-1 text-slate-200 hover:text-indigo-400 transition-colors font-medium truncate"
+                            title="Click to apply scenario adjustments"
+                          >
+                            {scen.name}
+                            <span className="text-[10px] text-slate-500 ml-1.5">({scen.company || 'All'})</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              const updated = savedList.filter((s: any) => s.id !== scen.id);
+                              localStorage.setItem('fie_saved_scenarios', JSON.stringify(updated));
+                              setSavedSuccess(false);
+                            }}
+                            className="text-slate-500 hover:text-red-400 p-1 transition-colors"
+                            title="Delete scenario"
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              } catch {
+                return null;
+              }
+            })()}
           </div>
         </div>
 

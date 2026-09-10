@@ -5,7 +5,7 @@ import { Header } from './Header'
 import { OfflineBanner, OnlineIndicator } from '../ui/OfflineBanner'
 import { InstallPrompt } from '../ui/InstallPrompt'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
-import { FinancialMetrics, RawDataRow, ColumnMapping, ToastMessage } from '../../types'
+import { FinancialMetrics, RawDataRow, ColumnMapping, ToastMessage, SavedProject } from '../../types'
 
 interface AppLayoutProps {
   children: React.ReactNode
@@ -21,6 +21,7 @@ interface AppLayoutProps {
   isProcessing: boolean
   toasts: ToastMessage[]
   dismissToast: (id: string) => void
+  activeProject?: SavedProject | null
   onOpenMethodology?: () => void
   onOpenProjects?: () => void
 }
@@ -39,6 +40,7 @@ export function AppLayout({
   isProcessing,
   toasts,
   dismissToast,
+  activeProject,
   onOpenMethodology,
   onOpenProjects,
 }: AppLayoutProps) {
@@ -88,6 +90,7 @@ export function AppLayout({
             tabs={tabs}
             industry={industry}
             metrics={metrics}
+            activeProject={activeProject}
             onOpenMethodology={onOpenMethodology}
             onOpenProjects={onOpenProjects}
           />

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Layers, Shield, BookOpen, FolderOpen } from 'lucide-react';
+import { Layers, Shield, BookOpen, FolderOpen, Save } from 'lucide-react';
 import { INDUSTRIES } from '../../constants/industries';
-import { FinancialMetrics } from '../../types';
+import { FinancialMetrics, SavedProject } from '../../types';
 
 interface HeaderProps {
   sidebarOpen: boolean;
@@ -10,6 +10,7 @@ interface HeaderProps {
   tabs: Array<{ id: string; label: string }>;
   industry: string;
   metrics: FinancialMetrics[];
+  activeProject?: SavedProject | null;
   onOpenMethodology?: () => void;
   onOpenProjects?: () => void;
 }
@@ -21,6 +22,7 @@ export function Header({
   tabs,
   industry,
   metrics,
+  activeProject,
   onOpenMethodology,
   onOpenProjects,
 }: HeaderProps) {
@@ -37,9 +39,17 @@ export function Header({
           </button>
         )}
         <div>
-          <h1 className="text-xl font-black text-slate-100">
-            {tabs.find((t) => t.id === activeTab)?.label}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-black text-slate-100">
+              {tabs.find((t) => t.id === activeTab)?.label}
+            </h1>
+            {activeProject && (
+              <span className="text-[11px] font-medium text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                {activeProject.name}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Financial Intelligence Engine · {INDUSTRIES[industry]?.name || 'Standard'} Thresholds · {metrics.length} data points
           </p>
@@ -51,10 +61,11 @@ export function Header({
           <button
             onClick={onOpenProjects}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors"
-            title="Manage saved projects"
+            title="Manage saved projects and analyses"
           >
             <FolderOpen size={14} className="text-indigo-400" />
             <span>Projects</span>
+            {activeProject && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>}
           </button>
         )}
 

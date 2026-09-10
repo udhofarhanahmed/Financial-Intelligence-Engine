@@ -29,12 +29,16 @@ export function useFinancialData(
   }, []);
 
   const handleDataLoaded = useCallback(
-    (data: RawDataRow[], newMapping: ColumnMapping) => {
+    (data: RawDataRow[], newMapping: ColumnMapping, industryOverride?: string) => {
       setIsProcessing(true);
       setMapping(newMapping);
+      const effectiveIndustry = industryOverride || industry;
+      if (industryOverride) {
+        setIndustry(industryOverride);
+      }
 
       setTimeout(() => {
-        const processed = processDatasetBatch(applyMapping(data, newMapping), newMapping, industry, 100, customWeights);
+        const processed = processDatasetBatch(applyMapping(data, newMapping), newMapping, effectiveIndustry, 100, customWeights);
         setMetrics(processed);
         setRawData(data);
         setUsingDemo(false);

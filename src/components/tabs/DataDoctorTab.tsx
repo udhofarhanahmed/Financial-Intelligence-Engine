@@ -11,6 +11,9 @@ import {
   Download,
   RefreshCw,
   Settings,
+  FileSpreadsheet,
+  FolderOpen,
+  Layers,
 } from 'lucide-react';
 import { HealthGauge } from '../ui/HealthGauge';
 import { Badge } from '../ui/Badge';
@@ -19,15 +22,30 @@ import { COLUMN_ALIASES } from '../../constants/columnAliases';
 import { autoMapColumns, getMappingReview, applyMapping } from '../../utils/mapping';
 import { downloadTemplate } from '../../utils/templates';
 import { useFileParser } from '../../hooks/useFileParser';
-import { RawDataRow, ColumnMapping, DataQualityIssue, MappingReview } from '../../types';
+import { RawDataRow, ColumnMapping, DataQualityIssue, MappingReview, SavedProject } from '../../types';
 
 interface DataDoctorTabProps {
-  onDataLoaded: (data: RawDataRow[], mapping: ColumnMapping) => void;
+  onDataLoaded: (data: RawDataRow[], mapping: ColumnMapping, industryOverride?: string) => void;
   onLoadDemoData?: () => void;
+  onLoadProject?: (project: SavedProject) => void;
 }
 
-export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabProps) {
-  const { status, progress, data, headers, error, parseFile, cancelParse, reset } = useFileParser();
+export function DataDoctorTab({ onDataLoaded, onLoadDemoData, onLoadProject }: DataDoctorTabProps) {
+  const {
+    status,
+    progress,
+    data,
+    headers,
+    error,
+    isProject,
+    project,
+    sheetNames,
+    activeSheet,
+    parseFile,
+    switchSheet,
+    cancelParse,
+    reset,
+  } = useFileParser();
 
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [issues, setIssues] = useState<DataQualityIssue[]>([]);
@@ -138,14 +156,27 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
     (e: React.DragEvent) => {
       e.preventDefault();
       const f = e.dataTransfer.files[0];
-      if (f && (f.type === 'text/csv' || f.name.endsWith('.csv') || f.name.endsWith('.xlsx') || f.name.endsWith('.xls'))) {
-        handleFile(f);
+      if (f) {
+        const ext = f.name.toLowerCase().split('.').pop() || '';
+        const allowed = ['csv', 'tsv', 'tab', 'txt', 'xlsx', 'xls', 'xlsm', 'xlsb', 'json'];
+        if (allowed.includes(ext) || f.type.includes('csv') || f.type.includes('excel') || f.type.includes('json')) {
+          handleFile(f);
+        }
       }
     },
     [handleFile]
   );
 
   const handleAnalyze = () => {
+    if (isProject && project) {
+      if (onLoadProject) {
+        onLoadProject(project);
+        return;
+      }
+      onDataLoaded(project.rawData, project.mapping, project.industry);
+      return;
+    }
+
     if (!data || !headers.length) return;
     const finalMapping = { ...mapping, ...manualMapping };
     onDataLoaded(data, finalMapping);
@@ -177,21 +208,25 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
           onClick={triggerFileInput}
-          className="border-2 border-dashed border-slate-600 hover:border-indigo-500/60 rounded-2xl p-8 sm:p-16 flex flex-col items-center gap-4 cursor-pointer transition-all group bg-slate-900/50"
+          className="border-2 border-dashed border-slate-600 hover:border-indigo-500/60 rounded-2xl p-8 sm:p-14 flex flex-col items-center gap-4 cursor-pointer transition-all group bg-slate-900/50"
         >
-          <Upload className="text-indigo-400" size={28} />
-          <div className="text-center">
-            <div className="text-lg font-semibold text-slate-200">Drop your financial data file here</div>
-            <div className="text-sm text-slate-500 mt-1">CSV and Excel supported · Up to 50MB · All data stays local</div>
+          <div className="p-3.5 bg-indigo-500/10 text-indigo-400 rounded-2xl group-hover:scale-105 transition-transform">
+            <Upload size={32} />
           </div>
-          <div className="flex flex-wrap justify-center gap-3">
+          <div className="text-center">
+            <div className="text-lg font-semibold text-slate-200">Drop your financial data or project file here</div>
+            <div className="text-xs text-slate-400 mt-1 max-w-lg">
+              Supports CSV, TSV, TXT, Excel (.xlsx, .xls, .xlsm), and FIE Project files (.fie.json) · Multi-sheet & European number support · Client-side processing
+            </div>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 mt-1">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 triggerFileInput();
               }}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-all z-10"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-all z-10 shadow-lg shadow-indigo-600/20"
             >
               Browse Files
             </button>
@@ -201,7 +236,7 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
                 e.stopPropagation();
                 downloadTemplate('annual');
               }}
-              className="bg-slate-700 hover:bg-slate-600 text-slate-300 px-6 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 z-10"
+              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 z-10"
             >
               <Download size={14} />
               Download Template
@@ -213,7 +248,7 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
                   e.stopPropagation();
                   onLoadDemoData();
                 }}
-                className="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-6 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 z-10"
+                className="bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 z-10"
               >
                 <Zap size={14} />
                 Load Demo Dataset
@@ -223,7 +258,7 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,.xlsx,.xls"
+            accept=".csv,.tsv,.tab,.txt,.xlsx,.xls,.xlsm,.xlsb,.json,.fie.json"
             style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }}
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
@@ -232,17 +267,67 @@ export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabPro
         <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <FileText className="text-indigo-400" size={20} />
+              <FileText className="text-indigo-400 animate-pulse" size={20} />
               <div>
-                <div className="text-sm font-medium text-slate-200">Parsing file...</div>
-                <div className="text-xs text-slate-500">Please wait while we process your data</div>
+                <div className="text-sm font-medium text-slate-200">Parsing financial data...</div>
+                <div className="text-xs text-slate-500">Detecting headers, formats, and structural balance</div>
               </div>
             </div>
             <button onClick={cancelParse} className="text-slate-500 hover:text-red-400 transition-colors">
               <X size={18} />
             </button>
           </div>
-          <ProgressBar current={progress.current} total={progress.total} label="Parsing progress" color="indigo" />
+          <ProgressBar current={progress.current} total={progress.total} label="Processing records" color="indigo" />
+        </div>
+      )}
+
+      {/* Multi-sheet Excel workbook switcher */}
+      {sheetNames.length > 1 && (
+        <div className="bg-slate-800/70 border border-slate-700/60 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <FileSpreadsheet size={16} className="text-emerald-400" />
+            <span className="text-xs font-semibold text-slate-300">Workbook Sheets:</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {sheetNames.map((sheet) => (
+              <button
+                key={sheet}
+                onClick={() => switchSheet(sheet)}
+                className={`px-3 py-1 text-xs rounded-lg font-medium transition-all ${
+                  sheet === activeSheet
+                    ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800'
+                }`}
+              >
+                {sheet}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* FIE Project File Detected Banner */}
+      {isProject && project && (
+        <div className="bg-gradient-to-r from-indigo-900/40 via-purple-900/30 to-slate-900 border border-indigo-500/40 rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <FolderOpen size={18} className="text-indigo-400" />
+              <h4 className="text-sm font-bold text-slate-100">Financial Project: {project.name}</h4>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wide bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                Pre-Mapped Project
+              </span>
+            </div>
+            <p className="text-xs text-slate-400">
+              {project.companyCount} {project.companyCount === 1 ? 'entity' : 'entities'} ({project.companies.join(', ')}) · {project.periodCount} periods · Industry: {project.industry}
+            </p>
+          </div>
+          <button
+            onClick={handleAnalyze}
+            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-all shadow-md shadow-indigo-600/30 whitespace-nowrap"
+          >
+            <Zap size={14} />
+            <span>Open & Analyze Project</span>
+          </button>
         </div>
       )}
 

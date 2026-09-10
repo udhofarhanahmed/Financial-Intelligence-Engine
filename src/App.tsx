@@ -30,6 +30,7 @@ import { DEMO_DATA } from './constants/demoData';
 import { COLUMN_ALIASES } from './constants/columnAliases';
 import { MethodologyModal } from './components/ui/MethodologyModal';
 import { ProjectsModal } from './components/ui/ProjectsModal';
+import { getActiveProjectId, getSavedProjects, setActiveProjectId } from './utils/projects';
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -48,6 +49,7 @@ function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showMethodology, setShowMethodology] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
+  const [activeProject, setActiveProject] = useState<SavedProject | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const { settings, updateSettings, resetSettings, importData, exportData } = useSettings();
@@ -73,6 +75,34 @@ function App() {
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const handleLoadProject = useCallback((proj: SavedProject) => {
+    setActiveProject(proj);
+    setActiveProjectId(proj.id);
+    handleDataLoaded(proj.rawData, proj.mapping, proj.industry);
+    setIndustry(proj.industry);
+    updateSettings({ industry: proj.industry });
+    addToast(`Loaded analysis project: ${proj.name}`, 'success');
+    setActiveTab('dashboard');
+  }, [handleDataLoaded, setIndustry, updateSettings, addToast]);
+
+  // Restore active project on mount and keep in sync
+  useEffect(() => {
+    const syncActive = () => {
+      const activeId = getActiveProjectId();
+      if (activeId) {
+        const list = getSavedProjects();
+        const found = list.find((p) => p.id === activeId);
+        setActiveProject(found || null);
+      } else {
+        setActiveProject(null);
+      }
+    };
+
+    syncActive();
+    window.addEventListener('fie_projects_updated', syncActive);
+    return () => window.removeEventListener('fie_projects_updated', syncActive);
   }, []);
 
   // Handle custom navigation events
@@ -117,8 +147,8 @@ function App() {
       case 'doctor':
         return (
           <DataDoctorTab
-            onDataLoaded={(data, map) => {
-              handleDataLoaded(data, map);
+            onDataLoaded={(data, map, ind) => {
+              handleDataLoaded(data, map, ind);
               addToast('Data successfully loaded and mapped', 'success');
               setActiveTab('dashboard');
             }}
@@ -128,6 +158,7 @@ function App() {
               addToast('Demo dataset loaded', 'success');
               setActiveTab('dashboard');
             }}
+            onLoadProject={handleLoadProject}
           />
         );
       case 'metrics':
@@ -177,6 +208,7 @@ function App() {
         isProcessing={isProcessing}
         toasts={toasts}
         dismissToast={dismissToast}
+        activeProject={activeProject}
         onOpenMethodology={() => setShowMethodology(true)}
         onOpenProjects={() => setShowProjects(true)}
       >
@@ -196,12 +228,8 @@ function App() {
         currentRawData={rawData}
         currentMapping={mapping}
         currentIndustry={industry}
-        onLoadProject={(proj: SavedProject) => {
-          handleDataLoaded(proj.rawData, proj.mapping);
-          setIndustry(proj.industry);
-          updateSettings({ industry: proj.industry });
-          addToast(`Loaded analysis project: ${proj.name}`, 'success');
-        }}
+        activeProject={activeProject}
+        onLoadProject={handleLoadProject}
       />
 
       {isProcessing && (
