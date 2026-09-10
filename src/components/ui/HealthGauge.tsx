@@ -1,10 +1,28 @@
 import React from 'react';
 
 interface HealthGaugeProps {
-  score: number;
+  score: number | null;
 }
 
 export function HealthGauge({ score }: HealthGaugeProps) {
+  if (score === null || score === undefined) {
+    return (
+      <div className="relative w-40 h-40">
+        <svg viewBox="0 0 100 100" className="w-full h-full">
+          {/* Track */}
+          <path d={`M 23.13 76.87 A 38 38 0 1 1 76.87 76.87`} fill="none" stroke="var(--gauge-track, #334155)" strokeWidth="8" strokeLinecap="round" />
+          <circle cx="50" cy="50" r="3" fill="#64748b" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+          <div className="text-xl font-bold text-slate-500 mb-1">N/A</div>
+          <div className="text-[10px] font-bold tracking-widest text-slate-500">
+            INSUFFICIENT DATA
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const clampedScore = Math.max(0, Math.min(100, score || 0));
   const angle = -135 + (clampedScore / 100) * 270;
   const color = clampedScore >= 70 ? '#10b981' : clampedScore >= 40 ? '#f59e0b' : '#ef4444';
@@ -28,7 +46,7 @@ export function HealthGauge({ score }: HealthGaugeProps) {
     <div className="relative w-40 h-40">
       <svg viewBox="0 0 100 100" className="w-full h-full">
         {/* Track */}
-        <path d={arcPath(-135, 135, 38)} fill="none" stroke="#334155" strokeWidth="8" strokeLinecap="round" />
+        <path d={arcPath(-135, 135, 38)} fill="none" stroke="var(--gauge-track, #334155)" strokeWidth="8" strokeLinecap="round" />
         
         {/* Fill */}
         <path

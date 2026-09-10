@@ -79,8 +79,8 @@ export function Sidebar({
         {sidebarOpen ? (
           <>
             <div className="flex items-center gap-2">
-              <Zap size={16} className="text-white" />
-              <span className="font-bold text-white">FIE</span>
+              <Zap size={16} className="text-indigo-600 dark:text-indigo-400" />
+              <span className="font-bold text-slate-900 dark:text-white">FIE</span>
               <span className="text-xs text-slate-500">v3.1</span>
             </div>
             <button
@@ -92,7 +92,7 @@ export function Sidebar({
             </button>
           </>
         ) : (
-          <Zap size={16} className="text-white mx-auto" />
+          <Zap size={16} className="text-indigo-600 dark:text-indigo-400 mx-auto" />
         )}
       </div>
 

@@ -4,8 +4,9 @@ import { StatCard } from '../ui/StatCard';
 import { HealthGauge } from '../ui/HealthGauge';
 import { calculateMetrics, calculateHealthScore, analyzeRisks } from '../../utils/financial';
 import { fmt } from '../../utils/formatting';
-import { FinancialMetrics, RawDataRow, ColumnMapping, IndustryThresholds } from '../../types';
+import { FinancialMetrics, RawDataRow, MappedDataRow, ColumnMapping, IndustryThresholds } from '../../types';
 import { INDUSTRIES } from '../../constants/industries';
+import { EmptyState } from '../ui/EmptyState';
 
 interface ScenarioSandboxTabProps {
   rawData: RawDataRow[];
@@ -14,6 +15,23 @@ interface ScenarioSandboxTabProps {
 }
 
 export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandboxTabProps) {
+  if (!rawData || rawData.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title="No Data for Scenarios"
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to run scenario models."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   const companies = [...new Set(rawData.map((r) => String(r[mapping.company || ''] || '')))].filter(Boolean);
   const [selectedCompany, setSelectedCompany] = useState(companies[0] || '');
 
@@ -38,11 +56,15 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
 
   const baseMetrics = useMemo(() => {
     if (!baseRow) return null;
-    const m = calculateMetrics(baseRow, mapping);
+    const m = calculateMetrics(baseRow as MappedDataRow, null);
     const flags = analyzeRisks(m, industry);
-    const score = calculateHealthScore(flags);
+    
+    const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
+    const mappedCount = requiredFields.filter(f => baseRow[f as keyof MappedDataRow] !== undefined && baseRow[f as keyof MappedDataRow] !== null && baseRow[f as keyof MappedDataRow] !== '').length;
+    
+    const score = calculateHealthScore(flags, mappedCount >= 3);
     return { ...m, riskFlags: flags, healthScore: score };
-  }, [baseRow, mapping, industry]);
+  }, [baseRow, industry]);
 
   const scenarioMetrics = useMemo(() => {
     if (!baseRow || !baseMetrics) return null;
@@ -62,22 +84,26 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
     const netInc = opInc - intExp - taxExp;
     const equity = assets - liab;
 
-    const simRow: RawDataRow = {
+    const simRow: MappedDataRow = {
       ...baseRow,
-      [mapping.revenue || 'revenue']: rev,
-      [mapping.cogs || 'cogs']: cogs,
-      [mapping.operatingExpenses || 'operatingExpenses']: opex,
-      [mapping.totalAssets || 'totalAssets']: assets,
-      [mapping.totalLiabilities || 'totalLiabilities']: liab,
-      [mapping.grossProfit || 'grossProfit']: gp,
-      [mapping.operatingIncome || 'operatingIncome']: opInc,
-      [mapping.netIncome || 'netIncome']: netInc,
-      [mapping.shareholdersEquity || 'shareholdersEquity']: equity,
+      revenue: rev,
+      cogs: cogs,
+      operatingExpenses: opex,
+      totalAssets: assets,
+      totalLiabilities: liab,
+      grossProfit: gp,
+      operatingIncome: opInc,
+      netIncome: netInc,
+      shareholdersEquity: equity,
     };
 
-    const m = calculateMetrics(simRow, mapping);
+    const m = calculateMetrics(simRow, null);
     const flags = analyzeRisks(m, industry);
-    const score = calculateHealthScore(flags);
+    
+    const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
+    const mappedCount = requiredFields.filter(f => simRow[f as keyof MappedDataRow] !== undefined && simRow[f as keyof MappedDataRow] !== null && simRow[f as keyof MappedDataRow] !== '').length;
+    
+    const score = calculateHealthScore(flags, mappedCount >= 3);
     return { ...m, riskFlags: flags, healthScore: score };
   }, [baseRow, baseMetrics, adjustments, mapping, industry]);
 

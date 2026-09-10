@@ -131,7 +131,7 @@ export function DashboardTab({ metrics, industry, isLoading = false }: Dashboard
             <BarChart data={healthByCompany} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
               <XAxis dataKey="company" tick={{ fill: '#94a3b8', fontSize: 10 }} />
               <YAxis domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 10 }} />
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #334155)" />
               <CustomTooltip />
               <Bar dataKey="score" name="Health Score" radius={[4, 4, 0, 0]}>
                 {healthByCompany.map((e, i) => (
@@ -149,7 +149,7 @@ export function DashboardTab({ metrics, industry, isLoading = false }: Dashboard
             <BarChart data={categoryData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
               <XAxis dataKey="category" tick={{ fill: '#94a3b8', fontSize: 9 }} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} />
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #334155)" />
               <CustomTooltip />
               <Bar dataKey="count" name="Critical Flags" radius={[4, 4, 0, 0]}>
                 {categoryData.map((e, i) => (

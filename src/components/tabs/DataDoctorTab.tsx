@@ -23,9 +23,10 @@ import { RawDataRow, ColumnMapping, DataQualityIssue, MappingReview } from '../.
 
 interface DataDoctorTabProps {
   onDataLoaded: (data: RawDataRow[], mapping: ColumnMapping) => void;
+  onLoadDemoData?: () => void;
 }
 
-export function DataDoctorTab({ onDataLoaded }: DataDoctorTabProps) {
+export function DataDoctorTab({ onDataLoaded, onLoadDemoData }: DataDoctorTabProps) {
   const { status, progress, data, headers, error, parseFile, cancelParse, reset } = useFileParser();
 
   const [mapping, setMapping] = useState<ColumnMapping>({});
@@ -183,7 +184,7 @@ export function DataDoctorTab({ onDataLoaded }: DataDoctorTabProps) {
             <div className="text-lg font-semibold text-slate-200">Drop your financial data file here</div>
             <div className="text-sm text-slate-500 mt-1">CSV and Excel supported · Up to 50MB · All data stays local</div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={(e) => {
@@ -205,6 +206,19 @@ export function DataDoctorTab({ onDataLoaded }: DataDoctorTabProps) {
               <Download size={14} />
               Download Template
             </button>
+            {onLoadDemoData && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onLoadDemoData();
+                }}
+                className="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-6 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 z-10"
+              >
+                <Zap size={14} />
+                Load Demo Dataset
+              </button>
+            )}
           </div>
           <input
             ref={fileRef}

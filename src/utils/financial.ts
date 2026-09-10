@@ -5,8 +5,10 @@ import { safeDiv } from './formatting';
 export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | null = null): FinancialMetrics {
   const r = row;
   const grossProfit = r.grossProfit ?? ((r.revenue ?? 0) - (r.cogs ?? 0));
-  const ebit = r.operatingIncome ?? grossProfit * 0.6;
-  const ebitda = ebit * 1.15;
+  const ebit = r.operatingIncome ?? null;
+  const ebitda = (r.operatingIncome !== null && r.depreciationAmortization !== null) 
+    ? r.operatingIncome + r.depreciationAmortization 
+    : null;
 
   const metrics: FinancialMetrics = {
     // Identity
@@ -44,7 +46,7 @@ export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | nu
     equityMultiplier: safeDiv(r.totalAssets, r.shareholdersEquity),
     // Altman Z-Score components
     _wc_ta: safeDiv((r.currentAssets ?? 0) - (r.currentLiabilities ?? 0), r.totalAssets),
-    _re_ta: safeDiv((r.shareholdersEquity ?? 0) - (r.totalAssets ?? 0) + (r.netIncome ?? 0), r.totalAssets),
+    _re_ta: r.retainedEarnings !== undefined ? safeDiv(r.retainedEarnings, r.totalAssets) : null,
     _ebit_ta: safeDiv(ebit, r.totalAssets),
     _mve_tl: safeDiv((r.shareholdersEquity ?? 0) * 1.2, r.totalLiabilities ?? r.totalDebt),
     _s_ta: safeDiv(r.revenue, r.totalAssets),
@@ -145,7 +147,8 @@ export function analyzeRisks(metrics: FinancialMetrics, industryKey: string = 'd
   return flags;
 }
 
-export function calculateHealthScore(flags: RiskFlag[]): number {
+export function calculateHealthScore(flags: RiskFlag[], hasSufficientData: boolean = true): number | null {
+  if (!hasSufficientData) return null;
   if (!flags.length) return 50;
   const weights: Record<string, number> = { HIGH: -15, MEDIUM: -5, STRENGTH: +8 };
   const base = 50;
@@ -174,7 +177,9 @@ export function processDataset(
       m.company = company;
       const flags = analyzeRisks(m, industryKey);
       m.riskFlags = flags;
-      m.healthScore = calculateHealthScore(flags);
+      const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
+      const mappedCount = requiredFields.filter(f => row[f as keyof MappedDataRow] !== undefined && row[f as keyof MappedDataRow] !== null && row[f as keyof MappedDataRow] !== '').length;
+      m.healthScore = calculateHealthScore(flags, mappedCount >= 3);
       allMetrics.push(m);
     });
   });
@@ -237,7 +242,11 @@ export function processDatasetBatch(
         m.company = company
         const flags = analyzeRisks(m, industryKey)
         m.riskFlags = flags
-        m.healthScore = calculateHealthScore(flags)
+        
+        const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
+        const mappedCount = requiredFields.filter(f => row[f as keyof MappedDataRow] !== undefined && row[f as keyof MappedDataRow] !== null && row[f as keyof MappedDataRow] !== '').length;
+        
+        m.healthScore = calculateHealthScore(flags, mappedCount >= 3)
         allMetrics.push(m)
       })
     }

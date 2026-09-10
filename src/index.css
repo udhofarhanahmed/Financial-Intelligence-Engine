@@ -7,6 +7,8 @@
 
 :root {
   color-scheme: dark;
+  --chart-grid: #334155;
+  --gauge-track: #334155;
 }
 
 body {
@@ -15,6 +17,139 @@ body {
   background: #0f172a;
   color: #f1f5f9;
   font-family: 'IBM Plex Sans', 'DM Sans', system-ui, sans-serif;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Light theme overrides */
+html.light {
+  color-scheme: light;
+  --chart-grid: #e2e8f0;
+  --gauge-track: #e2e8f0;
+
+  --color-slate-950: #f8fafc;
+  --color-slate-900: #f1f5f9;
+  --color-slate-800: #ffffff;
+  --color-slate-700: #e2e8f0;
+  --color-slate-600: #cbd5e1;
+  --color-slate-500: #64748b;
+  --color-slate-400: #475569;
+  --color-slate-300: #334155;
+  --color-slate-200: #1e293b;
+  --color-slate-100: #0f172a;
+  --color-slate-50: #020617;
+}
+
+html.light body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/* Light mode card styling */
+html.light .bg-slate-800,
+html.light .bg-slate-800\/60,
+html.light .bg-slate-800\/80 {
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
+}
+
+html.light .bg-slate-900,
+html.light .bg-slate-900\/50,
+html.light .bg-slate-900\/60 {
+  background-color: #f1f5f9;
+}
+
+html.light .bg-slate-950 {
+  background-color: #ffffff;
+}
+
+/* Light mode form controls */
+html.light select,
+html.light input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+/* Light mode borders */
+html.light .border-slate-800,
+html.light .border-slate-700,
+html.light .border-slate-700\/50,
+html.light .border-slate-700\/40 {
+  border-color: #e2e8f0;
+}
+
+/* Light mode typography */
+html.light .text-slate-100 {
+  color: #0f172a;
+}
+
+html.light .text-slate-200 {
+  color: #1e293b;
+}
+
+html.light .text-slate-300 {
+  color: #334155;
+}
+
+html.light .text-slate-400 {
+  color: #475569;
+}
+
+html.light .text-slate-500 {
+  color: #64748b;
+}
+
+/* Light mode hover states */
+html.light .hover\:bg-slate-800:hover {
+  background-color: #f1f5f9;
+}
+
+html.light .hover\:bg-slate-700:hover {
+  background-color: #e2e8f0;
+}
+
+html.light .hover\:bg-slate-700\/20:hover {
+  background-color: #f8fafc;
+}
+
+html.light .bg-slate-700 {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+/* Light mode high-contrast metrics */
+html.light .text-indigo-400 {
+  color: #4f46e5;
+}
+html.light .text-emerald-400 {
+  color: #059669;
+}
+html.light .text-amber-400 {
+  color: #d97706;
+}
+html.light .text-red-400 {
+  color: #dc2626;
+}
+html.light .text-sky-400 {
+  color: #0284c7;
+}
+
+/* Light mode scrollbar */
+html.light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 * {

@@ -3,6 +3,7 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { ToastMessage } from '../../types';
 
 interface ToastProps {
+  key?: React.Key;
   toast: ToastMessage;
   onDismiss: (id: string) => void;
 }

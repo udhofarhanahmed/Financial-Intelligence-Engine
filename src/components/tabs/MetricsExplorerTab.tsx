@@ -4,12 +4,30 @@ import { METRIC_DEFS } from '../../constants/metricDefs';
 import { INDUSTRIES } from '../../constants/industries';
 import { fmt } from '../../utils/formatting';
 import { FinancialMetrics } from '../../types';
+import { EmptyState } from '../ui/EmptyState';
 
 interface MetricsExplorerTabProps {
   metrics: FinancialMetrics[];
 }
 
 export function MetricsExplorerTab({ metrics }: MetricsExplorerTabProps) {
+  if (!metrics || metrics.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title="No Data Available"
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to explore financial metrics."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [companyFilter, setCompanyFilter] = useState('All');

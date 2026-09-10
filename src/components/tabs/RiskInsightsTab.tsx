@@ -5,12 +5,30 @@ import { Badge } from '../ui/Badge';
 import { METRIC_DEFS } from '../../constants/metricDefs';
 import { fmt } from '../../utils/formatting';
 import { FinancialMetrics, RiskFlag } from '../../types';
+import { EmptyState } from '../ui/EmptyState';
 
 interface RiskInsightsTabProps {
   metrics: FinancialMetrics[];
 }
 
 export function RiskInsightsTab({ metrics }: RiskInsightsTabProps) {
+  if (!metrics || metrics.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title="No Risk Insights Available"
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to view risk flags and insights."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   const [selected, setSelected] = useState<RiskFlag & { company: string; period: number } | null>(null);
 
   const companies = [...new Set(metrics.map((m) => m.company))];

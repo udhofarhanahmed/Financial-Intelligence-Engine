@@ -4,12 +4,30 @@ import { CustomTooltip } from '../ui/CustomTooltip';
 import { METRIC_DEFS } from '../../constants/metricDefs';
 import { fmt } from '../../utils/formatting';
 import { FinancialMetrics } from '../../types';
+import { EmptyState } from '../ui/EmptyState';
 
 interface PeerComparisonTabProps {
   metrics: FinancialMetrics[];
 }
 
 export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
+  if (!metrics || metrics.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title="No Comparison Data"
+        description="Upload a CSV/Excel file with multiple companies or enable demo data in Settings to compare peers."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   const companies = [...new Set(metrics.map((m) => m.company))];
   const [selected, setSelected] = useState<string[]>(companies.slice(0, 3));
   const [chartType, setChartType] = useState<'radar' | 'bar' | 'trend'>('radar');
@@ -113,7 +131,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
         <ResponsiveContainer width="100%" height={window.innerWidth < 640 ? 200 : 320}>
           {chartType === 'radar' ? (
             <RadarChart data={radarData}>
-              <PolarGrid stroke="#334155" />
+              <PolarGrid stroke="var(--chart-grid, #334155)" />
               <PolarAngleAxis dataKey="axis" tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <PolarRadiusAxis domain={[0, 100]} tick={false} />
               {selected.map((c, i) => (
@@ -123,7 +141,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
             </RadarChart>
           ) : chartType === 'bar' ? (
             <BarChart data={barData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #334155)" />
               <XAxis dataKey="company" tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <CustomTooltip />
@@ -135,7 +153,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
             </BarChart>
           ) : (
             <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #334155)" />
               <XAxis dataKey="period" tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <CustomTooltip />

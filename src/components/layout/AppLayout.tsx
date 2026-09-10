@@ -56,8 +56,8 @@ export function AppLayout({
       {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 bg-slate-950 border-b border-slate-800 z-30 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Zap size={18} className="text-indigo-400" />
-          <span className="font-bold text-white">FIE v3.1</span>
+          <Zap size={18} className="text-indigo-600 dark:text-indigo-400" />
+          <span className="font-bold text-slate-900 dark:text-white">FIE v3.1</span>
         </div>
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}

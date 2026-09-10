@@ -1,13 +1,31 @@
 import React, { useState } from 'react';
-import { Save, Upload, Download, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Save, Upload, Download, RefreshCw, AlertTriangle, CheckCircle2, Database } from 'lucide-react';
 import { Toggle } from '../ui/Toggle';
 import { useSettings } from '../../hooks/useSettings';
 import { INDUSTRIES } from '../../constants/industries';
-import { exportSettings, importSettings } from '../../utils/storage';
+import { UserSettings } from '../../types';
 
-export function SettingsTab() {
-  const { settings, updateSettings, updateWeight, resetSettings, importData, exportData } = useSettings();
+interface SettingsTabProps {
+  settings?: UserSettings;
+  updateSettings?: (newSettings: Partial<UserSettings>) => void;
+  resetSettings?: () => void;
+  importData?: (json: string) => boolean;
+  exportData?: () => void;
+  onClearData?: () => void;
+  onLoadDemoData?: () => void;
+  usingDemo?: boolean;
+}
+
+export function SettingsTab(props: SettingsTabProps) {
+  const fallback = useSettings();
+  const settings = props.settings ?? fallback.settings;
+  const updateSettings = props.updateSettings ?? fallback.updateSettings;
+  const resetSettings = props.resetSettings ?? fallback.resetSettings;
+  const importData = props.importData ?? fallback.importData;
+  const exportData = props.exportData ?? fallback.exportData;
+
   const [importError, setImportError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -20,7 +38,8 @@ export function SettingsTab() {
         const imported = importData(content);
         if (imported) {
           setImportError(null);
-          alert('Settings imported successfully!');
+          setSuccessMessage('Settings imported successfully!');
+          setTimeout(() => setSuccessMessage(null), 4000);
         } else {
           setImportError('Invalid settings file format.');
         }
@@ -33,6 +52,12 @@ export function SettingsTab() {
 
   const handleExport = () => {
     exportData();
+  };
+
+  const handleReset = () => {
+    resetSettings();
+    setSuccessMessage('Settings reset to defaults.');
+    setTimeout(() => setSuccessMessage(null), 3000);
   };
 
   return (
@@ -68,6 +93,9 @@ export function SettingsTab() {
                 <option value="light">Light</option>
                 <option value="system">System Default</option>
               </select>
+              <p className="text-xs text-slate-500 mt-1">
+                {settings.theme === 'light' ? 'Light theme active' : settings.theme === 'system' ? 'Adapts to your operating system' : 'Dark theme active'}
+              </p>
             </div>
           </div>
 
@@ -80,54 +108,25 @@ export function SettingsTab() {
             />
             <Toggle
               enabled={settings.showDemoData ?? true}
-              onChange={(v) => updateSettings({ showDemoData: v })}
+              onChange={(v) => {
+                updateSettings({ showDemoData: v });
+                if (v && props.onLoadDemoData) {
+                  props.onLoadDemoData();
+                } else if (!v && props.onClearData) {
+                  props.onClearData();
+                }
+              }}
               label="Show Demo Data"
-              description="Display sample data when no files are uploaded."
+              description="Display sample financial data when no custom files are uploaded."
             />
           </div>
         </div>
       </section>
 
-      {/* Health Score Weights */}
-      <section className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-6">
-        <h3 className="text-lg font-bold text-slate-100 mb-4">Health Score Weights</h3>
-        <p className="text-sm text-slate-400 mb-6">
-          Adjust how much each category contributes to the overall 0-100 Health Score. Must sum to 1.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          {Object.entries(settings.weights).map(([key, value]) => (
-            <div key={key} className="flex items-center justify-between">
-              <span className="text-sm text-slate-300 capitalize">{key}</span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={value}
-                  onChange={(e) => updateWeight(key as keyof typeof settings.weights, parseFloat(e.target.value))}
-                  className="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-slate-200 text-right outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 pt-4 border-t border-slate-700 flex justify-between items-center text-sm">
-          <span className="text-slate-400">Total Weight:</span>
-          <span
-            className={`font-mono font-bold ${
-              Object.values(settings.weights).reduce((a, b) => a + b, 0) === 1 ? 'text-emerald-400' : 'text-red-400'
-            }`}
-          >
-            {Object.values(settings.weights).reduce((a, b) => a + b, 0).toFixed(2)}
-          </span>
-        </div>
-      </section>
-
       {/* Data Management */}
       <section className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-6">
-        <h3 className="text-lg font-bold text-slate-100 mb-4">Data Management</h3>
-        <div className="flex flex-wrap gap-4">
+        <h3 className="text-lg font-bold text-slate-100 mb-4">Data & State Management</h3>
+        <div className="flex flex-wrap gap-4 items-center">
           <button
             onClick={handleExport}
             className="bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2"
@@ -140,18 +139,46 @@ export function SettingsTab() {
             Import Settings
             <input type="file" accept=".json" className="hidden" onChange={handleImport} />
           </label>
+          {props.onLoadDemoData && !props.usingDemo && (
+            <button
+              onClick={() => {
+                props.onLoadDemoData?.();
+                updateSettings({ showDemoData: true });
+                setSuccessMessage('Loaded demo financial dataset.');
+                setTimeout(() => setSuccessMessage(null), 3000);
+              }}
+              className="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2"
+            >
+              <Database size={16} />
+              Load Demo Data
+            </button>
+          )}
+          {props.onClearData && (
+            <button
+              onClick={() => {
+                props.onClearData?.();
+                setSuccessMessage('Cleared all loaded data.');
+                setTimeout(() => setSuccessMessage(null), 3000);
+              }}
+              className="bg-slate-700 hover:bg-slate-600 text-slate-300 px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+            >
+              Clear Current Data
+            </button>
+          )}
           <button
-            onClick={() => {
-              if (window.confirm('Are you sure you want to reset all settings to default?')) {
-                // resetSettings();
-              }
-            }}
+            onClick={handleReset}
             className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 ml-auto"
           >
             <RefreshCw size={16} />
             Reset to Defaults
           </button>
         </div>
+        {successMessage && (
+          <div className="mt-4 flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-lg">
+            <CheckCircle2 size={16} />
+            {successMessage}
+          </div>
+        )}
         {importError && (
           <div className="mt-4 flex items-center gap-2 text-sm text-red-400 bg-red-500/10 border border-red-500/30 p-3 rounded-lg">
             <AlertTriangle size={16} />

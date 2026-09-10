@@ -11,7 +11,7 @@ export default defineConfig(({mode}) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+        includeAssets: ['favicon.svg', 'icons/icon.svg'],
         manifest: {
           name: 'Financial Intelligence Engine',
           short_name: 'FIE',
@@ -22,19 +22,14 @@ export default defineConfig(({mode}) => {
           orientation: 'any',
           icons: [
             {
-              src: 'icons/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png'
+              src: 'icons/icon.svg',
+              sizes: '192x192 512x512',
+              type: 'image/svg+xml'
             },
             {
-              src: 'icons/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png'
-            },
-            {
-              src: 'icons/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
+              src: 'icons/icon.svg',
+              sizes: '192x192 512x512',
+              type: 'image/svg+xml',
               purpose: 'any maskable'
             }
           ]

@@ -46,7 +46,7 @@ function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, resetSettings, importData, exportData } = useSettings();
   const {
     rawData,
     metrics,
@@ -56,6 +56,8 @@ function App() {
     usingDemo,
     isProcessing,
     handleDataLoaded,
+    clearData,
+    loadDemoData,
   } = useFinancialData(settings.industry, settings.showDemoData);
 
   const { state: onboardingState, steps: onboardingSteps, next: nextOnboarding, skip: skipOnboarding, isComplete: onboardingComplete, isDismissed: onboardingDismissed } = useOnboarding();
@@ -116,6 +118,12 @@ function App() {
               addToast('Data successfully loaded and mapped', 'success');
               setActiveTab('dashboard');
             }}
+            onLoadDemoData={() => {
+              loadDemoData();
+              updateSettings({ showDemoData: true });
+              addToast('Demo dataset loaded', 'success');
+              setActiveTab('dashboard');
+            }}
           />
         );
       case 'metrics':
@@ -125,11 +133,22 @@ function App() {
       case 'peers':
         return <PeerComparisonTab metrics={metrics} />;
       case 'scenarios':
-        return <ScenarioSandboxTab rawData={rawData || (usingDemo ? DEMO_DATA as any : [])} mapping={mapping} industry={industry} />;
+        return <ScenarioSandboxTab rawData={rawData} mapping={mapping} industry={industry} />;
       case 'reports':
         return <ReportsExportTab metrics={metrics} industry={industry} />;
       case 'settings':
-        return <SettingsTab />;
+        return (
+          <SettingsTab
+            settings={settings}
+            updateSettings={updateSettings}
+            resetSettings={resetSettings}
+            importData={importData}
+            exportData={exportData}
+            onClearData={clearData}
+            onLoadDemoData={loadDemoData}
+            usingDemo={usingDemo}
+          />
+        );
       default:
         return <DashboardTab metrics={metrics} industry={industry} isLoading={isProcessing} />;
     }

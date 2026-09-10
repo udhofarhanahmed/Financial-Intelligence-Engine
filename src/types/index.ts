@@ -118,9 +118,13 @@ export interface MappedDataRow {
   currentLiabilities?: number;
   totalDebt?: number;
   shareholdersEquity?: number;
+  retainedEarnings?: number;
   interestExpense?: number;
   operatingCashFlow?: number;
   capex?: number;
+  operatingExpenses?: number;
+  depreciationAmortization?: number;
+  taxExpense?: number;
 }
 
 export interface FinancialMetrics {
@@ -165,7 +169,7 @@ export interface FinancialMetrics {
   assetGrowth: number | null;
   freeCashFlow: number | null;
   riskFlags: RiskFlag[];
-  healthScore: number;
+  healthScore: number | null;
 }
 
 export interface RiskFlag {

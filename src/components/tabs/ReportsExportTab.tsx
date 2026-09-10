@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, FileText, FileSpreadsheet, CheckCircle2 } from 'lucide-react';
 import { generatePDF, generateCSVReport, downloadCSV } from '../../utils/pdf';
 import { FinancialMetrics } from '../../types';
+import { EmptyState } from '../ui/EmptyState';
 
 interface ReportsExportTabProps {
   metrics: FinancialMetrics[];
@@ -9,6 +10,23 @@ interface ReportsExportTabProps {
 }
 
 export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
+  if (!metrics || metrics.length === 0) {
+    return (
+      <EmptyState
+        icon="file"
+        title="No Reports to Export"
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to generate PDF and CSV reports."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   const [isGenerating, setIsGenerating] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
