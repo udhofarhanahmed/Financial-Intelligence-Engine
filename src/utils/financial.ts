@@ -1,20 +1,72 @@
-import { MappedDataRow, FinancialMetrics, RiskFlag } from '../types';
+import { MappedDataRow, FinancialMetrics, RiskFlag, MetricWeights } from '../types';
 import { INDUSTRIES } from '../constants/industries';
 import { safeDiv } from './formatting';
+import { calculateAltmanZ } from './altman';
+import { validateAccountingEquations } from './accounting';
+import { computeCategoryScores } from './scoring';
+import { buildAuditTrail } from './provenance';
 
-export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | null = null): FinancialMetrics {
+export function calculateMetrics(
+  row: MappedDataRow,
+  prevRow: MappedDataRow | null = null,
+  industryKey: string = 'default',
+  customWeights?: Partial<MetricWeights>
+): FinancialMetrics {
   const r = row;
-  const grossProfit = r.grossProfit ?? ((r.revenue ?? 0) - (r.cogs ?? 0));
+  
+  // Gross profit: only calculate if both revenue and COGS are known, or if provided directly
+  const grossProfit = r.grossProfit !== undefined && r.grossProfit !== null
+    ? r.grossProfit
+    : (r.revenue !== undefined && r.revenue !== null && r.cogs !== undefined && r.cogs !== null
+        ? r.revenue - r.cogs
+        : null);
+
   const ebit = r.operatingIncome ?? null;
-  const ebitda = (r.operatingIncome !== null && r.depreciationAmortization !== null) 
-    ? r.operatingIncome + r.depreciationAmortization 
+  const ebitda = (r.operatingIncome !== undefined && r.operatingIncome !== null &&
+                  r.depreciationAmortization !== undefined && r.depreciationAmortization !== null)
+    ? r.operatingIncome + r.depreciationAmortization
     : null;
+
+  // Use average balances for ROA, ROE and Asset Turnover when prior period exists
+  const avgAssets = (prevRow?.totalAssets != null && r.totalAssets != null)
+    ? (prevRow.totalAssets + r.totalAssets) / 2
+    : (r.totalAssets ?? null);
+
+  const avgEquity = (prevRow?.shareholdersEquity != null && r.shareholdersEquity != null)
+    ? (prevRow.shareholdersEquity + r.shareholdersEquity) / 2
+    : (r.shareholdersEquity ?? null);
+
+  // Net Working Capital: strictly requires both current assets and current liabilities
+  const workingCapital = (r.currentAssets != null && r.currentLiabilities != null)
+    ? r.currentAssets - r.currentLiabilities
+    : null;
+
+  // Free Cash Flow: requires operating cash flow, subtracts capex if provided
+  const freeCashFlow = r.operatingCashFlow != null
+    ? (r.capex != null ? r.operatingCashFlow - r.capex : r.operatingCashFlow)
+    : null;
+
+  // Net Debt: requires totalDebt, subtracts cash if present
+  const netDebt = r.totalDebt != null
+    ? (r.cash != null ? r.totalDebt - r.cash : r.totalDebt)
+    : null;
+
+  // Quick ratio: excludes inventory from current assets
+  const quickRatio = (r.currentAssets != null && r.currentLiabilities != null)
+    ? safeDiv(r.currentAssets - (r.inventory ?? 0), r.currentLiabilities)
+    : null;
+
+  // Altman Z calculation via multi-model suite
+  const altmanDetails = calculateAltmanZ(r, undefined, industryKey);
+
+  // Accounting validation
+  const accountingValidation = validateAccountingEquations(r);
 
   const metrics: FinancialMetrics = {
     // Identity
     company: r.company ?? 'Unknown',
     period: r.period ?? 0,
-    // Raw
+    // Raw inputs
     revenue: r.revenue ?? null,
     netIncome: r.netIncome ?? null,
     totalAssets: r.totalAssets ?? null,
@@ -23,37 +75,42 @@ export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | nu
     cash: r.cash ?? null,
     // Liquidity
     currentRatio: safeDiv(r.currentAssets, r.currentLiabilities),
-    quickRatio: safeDiv((r.currentAssets ?? 0) - (r.inventory ?? 0), r.currentLiabilities),
+    quickRatio,
     cashRatio: safeDiv(r.cash, r.currentLiabilities),
-    workingCapital: (r.currentAssets ?? 0) - (r.currentLiabilities ?? 0),
+    workingCapital,
     // Profitability
     grossMargin: safeDiv(grossProfit, r.revenue),
     operatingMargin: safeDiv(r.operatingIncome, r.revenue),
     netMargin: safeDiv(r.netIncome, r.revenue),
-    roa: safeDiv(r.netIncome, r.totalAssets),
-    roe: safeDiv(r.netIncome, r.shareholdersEquity),
+    roa: safeDiv(r.netIncome, avgAssets),
+    roe: safeDiv(r.netIncome, avgEquity),
     ebitdaMargin: safeDiv(ebitda, r.revenue),
-    // Leverage
+    // Leverage & Solvency
     debtToEquity: safeDiv(r.totalDebt, r.shareholdersEquity),
     debtToAssets: safeDiv(r.totalDebt, r.totalAssets),
     interestCoverage: safeDiv(ebit, r.interestExpense),
-    netDebt: (r.totalDebt ?? 0) - (r.cash ?? 0),
+    netDebt,
     // Efficiency
-    assetTurnover: safeDiv(r.revenue, r.totalAssets),
-    inventoryTurnover: r.inventory ? safeDiv(r.cogs ?? grossProfit, r.inventory) : null,
-    receivablesTurnover: r.accountsReceivable ? safeDiv(r.revenue, r.accountsReceivable) : null,
+    assetTurnover: safeDiv(r.revenue, avgAssets),
+    inventoryTurnover: (r.inventory != null && r.inventory > 0 && r.cogs != null)
+      ? safeDiv(r.cogs, r.inventory)
+      : null,
+    receivablesTurnover: (r.accountsReceivable != null && r.accountsReceivable > 0 && r.revenue != null)
+      ? safeDiv(r.revenue, r.accountsReceivable)
+      : null,
     // DuPont
     equityMultiplier: safeDiv(r.totalAssets, r.shareholdersEquity),
-    // Altman Z-Score components
-    _wc_ta: safeDiv((r.currentAssets ?? 0) - (r.currentLiabilities ?? 0), r.totalAssets),
-    _re_ta: r.retainedEarnings !== undefined ? safeDiv(r.retainedEarnings, r.totalAssets) : null,
-    _ebit_ta: safeDiv(ebit, r.totalAssets),
-    _mve_tl: safeDiv((r.shareholdersEquity ?? 0) * 1.2, r.totalLiabilities ?? r.totalDebt),
-    _s_ta: safeDiv(r.revenue, r.totalAssets),
+    // Altman Z-Score components (strictly without manufactured values)
+    _wc_ta: altmanDetails.components.find((c) => c.code === 'X1')?.factorValue ?? null,
+    _re_ta: altmanDetails.components.find((c) => c.code === 'X2')?.factorValue ?? null,
+    _ebit_ta: altmanDetails.components.find((c) => c.code === 'X3')?.factorValue ?? null,
+    _mve_tl: altmanDetails.components.find((c) => c.code === 'X4')?.factorValue ?? null,
+    _s_ta: altmanDetails.components.find((c) => c.code === 'X5')?.factorValue ?? null,
+    altmanZ: altmanDetails.score,
+    altmanDetails,
     // Free Cash Flow
-    freeCashFlow: r.operatingCashFlow ? (r.operatingCashFlow - (r.capex ?? 0)) : null,
+    freeCashFlow,
     // Placeholders
-    altmanZ: null,
     dupontNetMargin: null,
     dupontAssetTurnover: null,
     dupontEquityMultiplier: null,
@@ -62,20 +119,11 @@ export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | nu
     netIncomeGrowth: null,
     assetGrowth: null,
     riskFlags: [],
-    healthScore: 50,
+    healthScore: null,
+    accountingValidation,
   };
 
-  // Altman Z-Score
-  if (metrics._wc_ta !== null && metrics._re_ta !== null) {
-    metrics.altmanZ =
-      1.2 * (metrics._wc_ta ?? 0) +
-      1.4 * (metrics._re_ta ?? 0) +
-      3.3 * (metrics._ebit_ta ?? 0) +
-      0.6 * (metrics._mve_tl ?? 0) +
-      1.0 * (metrics._s_ta ?? 0);
-  }
-
-  // DuPont ROE decomposition
+  // DuPont ROE decomposition: Net Margin * Asset Turnover * Equity Multiplier
   metrics.dupontNetMargin = metrics.netMargin;
   metrics.dupontAssetTurnover = metrics.assetTurnover;
   metrics.dupontEquityMultiplier = metrics.equityMultiplier;
@@ -83,12 +131,27 @@ export function calculateMetrics(row: MappedDataRow, prevRow: MappedDataRow | nu
     metrics.dupontROE = metrics.netMargin * metrics.assetTurnover * metrics.equityMultiplier;
   }
 
-  // Growth (if prev row available)
+  // Growth (strictly null if baseline is missing)
   if (prevRow) {
-    metrics.revenueGrowth = safeDiv((r.revenue ?? 0) - (prevRow.revenue ?? 0), prevRow.revenue);
-    metrics.netIncomeGrowth = safeDiv((r.netIncome ?? 0) - (prevRow.netIncome ?? 0), Math.abs(prevRow.netIncome ?? 1));
-    metrics.assetGrowth = safeDiv((r.totalAssets ?? 0) - (prevRow.totalAssets ?? 0), prevRow.totalAssets);
+    if (r.revenue != null && prevRow.revenue != null) {
+      metrics.revenueGrowth = safeDiv(r.revenue - prevRow.revenue, prevRow.revenue);
+    }
+    if (r.netIncome != null && prevRow.netIncome != null && prevRow.netIncome !== 0) {
+      metrics.netIncomeGrowth = safeDiv(r.netIncome - prevRow.netIncome, Math.abs(prevRow.netIncome));
+    }
+    if (r.totalAssets != null && prevRow.totalAssets != null) {
+      metrics.assetGrowth = safeDiv(r.totalAssets - prevRow.totalAssets, prevRow.totalAssets);
+    }
   }
+
+  // Risk flags & Category-based Health Score
+  metrics.riskFlags = analyzeRisks(metrics, industryKey);
+  const healthDetails = computeCategoryScores(metrics, customWeights);
+  metrics.healthDetails = healthDetails;
+  metrics.healthScore = healthDetails.overall;
+
+  // Calculation Audit Trail
+  metrics.auditTrail = buildAuditTrail(r, metrics);
 
   return metrics;
 }
@@ -133,33 +196,63 @@ export function analyzeRisks(metrics: FinancialMetrics, industryKey: string = 'd
   check('interestCoverage', metrics.interestCoverage, 'Interest Coverage', 'Solvency');
   check('assetTurnover', metrics.assetTurnover, 'Asset Turnover', 'Efficiency');
 
-  // Special: Altman Z
-  if (metrics.altmanZ !== null) {
-    if (metrics.altmanZ < 1.81) {
-      flags.push({ key: 'altmanZ', label: 'Altman Z-Score', value: metrics.altmanZ, threshold: 1.81, severity: 'HIGH', category: 'Bankruptcy Risk', lowBetter: false });
-    } else if (metrics.altmanZ < 2.99) {
-      flags.push({ key: 'altmanZ', label: 'Altman Z-Score', value: metrics.altmanZ, threshold: 2.99, severity: 'MEDIUM', category: 'Bankruptcy Risk', lowBetter: false });
-    } else {
-      flags.push({ key: 'altmanZ', label: 'Altman Z-Score', value: metrics.altmanZ, threshold: 2.99, severity: 'STRENGTH', category: 'Bankruptcy Risk', lowBetter: false });
+  // Special: Altman Z model zone
+  if (metrics.altmanDetails && metrics.altmanDetails.score !== null) {
+    const { score, zone, modelName } = metrics.altmanDetails;
+    if (zone === 'DISTRESS') {
+      flags.push({
+        key: 'altmanZ',
+        label: `${modelName} (Distress)`,
+        value: score,
+        threshold: 1.81,
+        severity: 'HIGH',
+        category: 'Insolvency Risk',
+        lowBetter: false,
+      });
+    } else if (zone === 'GREY') {
+      flags.push({
+        key: 'altmanZ',
+        label: `${modelName} (Caution)`,
+        value: score,
+        threshold: 2.99,
+        severity: 'MEDIUM',
+        category: 'Insolvency Risk',
+        lowBetter: false,
+      });
+    } else if (zone === 'SAFE') {
+      flags.push({
+        key: 'altmanZ',
+        label: `${modelName} (Safe)`,
+        value: score,
+        threshold: 2.99,
+        severity: 'STRENGTH',
+        category: 'Insolvency Risk',
+        lowBetter: false,
+      });
     }
+  }
+
+  // Accounting Imbalance Flag
+  if (metrics.accountingValidation && metrics.accountingValidation.balanceSheetBalanced === false) {
+    flags.push({
+      key: 'balanceSheetImbalance',
+      label: 'Balance Sheet Discrepancy',
+      value: metrics.accountingValidation.balanceSheetDiscrepancy,
+      threshold: 0,
+      severity: 'HIGH',
+      category: 'Data Integrity',
+      lowBetter: true,
+    });
   }
 
   return flags;
 }
 
-export function calculateHealthScore(flags: RiskFlag[], hasSufficientData: boolean = true): number | null {
-  if (!hasSufficientData) return null;
-  if (!flags.length) return 50;
-  const weights: Record<string, number> = { HIGH: -15, MEDIUM: -5, STRENGTH: +8 };
-  const base = 50;
-  const delta = flags.reduce((sum, f) => sum + (weights[f.severity] || 0), 0);
-  return Math.max(0, Math.min(100, base + delta));
-}
-
 export function processDataset(
   rawRows: MappedDataRow[],
   mapping: Record<string, string>,
-  industryKey: string
+  industryKey: string,
+  weights?: Partial<MetricWeights>
 ): FinancialMetrics[] {
   const byCompany: Record<string, MappedDataRow[]> = {};
   rawRows.forEach((r) => {
@@ -173,13 +266,8 @@ export function processDataset(
     rows.sort((a, b) => (a.period || 0) - (b.period || 0));
     rows.forEach((row, i) => {
       const prev = i > 0 ? rows[i - 1] : null;
-      const m = calculateMetrics(row, prev);
+      const m = calculateMetrics(row, prev, industryKey, weights);
       m.company = company;
-      const flags = analyzeRisks(m, industryKey);
-      m.riskFlags = flags;
-      const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
-      const mappedCount = requiredFields.filter(f => row[f as keyof MappedDataRow] !== undefined && row[f as keyof MappedDataRow] !== null && row[f as keyof MappedDataRow] !== '').length;
-      m.healthScore = calculateHealthScore(flags, mappedCount >= 3);
       allMetrics.push(m);
     });
   });
@@ -187,100 +275,73 @@ export function processDataset(
   return allMetrics;
 }
 
-// Add memoization for expensive calculations
-const metricsCache = new Map<string, FinancialMetrics>()
-
-export function calculateMetricsWithCache(row: MappedDataRow, prevRow: MappedDataRow | null = null): FinancialMetrics {
-  const cacheKey = `${row.company}-${row.period}`
-  if (metricsCache.has(cacheKey)) {
-    return metricsCache.get(cacheKey)!
-  }
-  const metrics = calculateMetrics(row, prevRow)
-  metricsCache.set(cacheKey, metrics)
-
-  // Limit cache size
-  if (metricsCache.size > 1000) {
-    const firstKey = metricsCache.keys().next().value
-    if (firstKey) metricsCache.delete(firstKey)
-  }
-
-  return metrics
-}
-
-export function clearMetricsCache(): void {
-  metricsCache.clear()
-}
-
-// Batch process for better performance
 export function processDatasetBatch(
   rawRows: MappedDataRow[],
   mapping: Record<string, string>,
   industryKey: string,
-  batchSize = 100
+  batchSize = 100,
+  weights?: Partial<MetricWeights>
 ): FinancialMetrics[] {
-  // We skip applyMapping here because rawRows are already mapped in useFinancialData
-  const byCompany: Record<string, MappedDataRow[]> = {}
+  const byCompany: Record<string, MappedDataRow[]> = {};
 
   rawRows.forEach((r) => {
-    const key = r.company || 'Unknown'
-    if (!byCompany[key]) byCompany[key] = []
-    byCompany[key].push(r)
-  })
+    const key = r.company || 'Unknown';
+    if (!byCompany[key]) byCompany[key] = [];
+    byCompany[key].push(r);
+  });
 
-  const allMetrics: FinancialMetrics[] = []
+  const allMetrics: FinancialMetrics[] = [];
 
   Object.entries(byCompany).forEach(([company, rows]) => {
-    rows.sort((a, b) => (a.period || 0) - (b.period || 0))
+    rows.sort((a, b) => (a.period || 0) - (b.period || 0));
 
-    // Process in batches to avoid blocking
     for (let i = 0; i < rows.length; i += batchSize) {
-      const batch = rows.slice(i, i + batchSize)
+      const batch = rows.slice(i, i + batchSize);
       batch.forEach((row, batchIndex) => {
-        const actualIndex = i + batchIndex
-        const prev = actualIndex > 0 ? rows[actualIndex - 1] : null
-        const m = calculateMetricsWithCache(row, prev)
-        m.company = company
-        const flags = analyzeRisks(m, industryKey)
-        m.riskFlags = flags
-        
-        const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
-        const mappedCount = requiredFields.filter(f => row[f as keyof MappedDataRow] !== undefined && row[f as keyof MappedDataRow] !== null && row[f as keyof MappedDataRow] !== '').length;
-        
-        m.healthScore = calculateHealthScore(flags, mappedCount >= 3)
-        allMetrics.push(m)
-      })
+        const actualIndex = i + batchIndex;
+        const prev = actualIndex > 0 ? rows[actualIndex - 1] : null;
+        const m = calculateMetrics(row, prev, industryKey, weights);
+        m.company = company;
+        allMetrics.push(m);
+      });
     }
-  })
+  });
 
-  return allMetrics
+  return allMetrics;
 }
 
 export function calculateCAGR(values: (number | null)[], periods: number): number | null {
   if (values.length < 2 || periods <= 0) return null;
-  const first = values.find(v => v !== null && v !== 0);
-  const last = values.slice().reverse().find(v => v !== null && v !== 0);
-  if (first === null || first === 0 || last === null || last === 0) return null;
+  const first = values.find((v) => v !== null && v !== 0);
+  const last = values.slice().reverse().find((v) => v !== null && v !== 0);
+  if (first === null || first === undefined || first === 0 || last === null || last === undefined || last === 0) {
+    return null;
+  }
   return Math.pow(last / first, 1 / periods) - 1;
 }
 
 export function calculateGrowthMetrics(metrics: FinancialMetrics[], company: string): GrowthMetrics {
   const companyMetrics = metrics
-    .filter(m => m.company === company)
+    .filter((m) => m.company === company)
     .sort((a, b) => a.period - b.period);
 
-  const revenues = companyMetrics.map(m => m.revenue);
-  const netIncomes = companyMetrics.map(m => m.netIncome);
-  const assets = companyMetrics.map(m => m.totalAssets);
+  const revenues = companyMetrics.map((m) => m.revenue);
+  const netIncomes = companyMetrics.map((m) => m.netIncome);
+  const assets = companyMetrics.map((m) => m.totalAssets);
 
   const periods = companyMetrics.length - 1;
+
+  const validGM = companyMetrics.map((m) => m.grossMargin).filter((v): v is number => v !== null);
+  const validOM = companyMetrics.map((m) => m.operatingMargin).filter((v): v is number => v !== null);
+  const validNM = companyMetrics.map((m) => m.netMargin).filter((v): v is number => v !== null);
 
   return {
     revenueCAGR: calculateCAGR(revenues, periods),
     netIncomeCAGR: calculateCAGR(netIncomes, periods),
     assetCAGR: calculateCAGR(assets, periods),
-    avgGrossMargin: companyMetrics.reduce((s, m) => s + (m.grossMargin || 0), 0) / companyMetrics.length,
-    avgOperatingMargin: companyMetrics.reduce((s, m) => s + (m.operatingMargin || 0), 0) / companyMetrics.length,
-    avgNetMargin: companyMetrics.reduce((s, m) => s + (m.netMargin || 0), 0) / companyMetrics.length,
+    avgGrossMargin: validGM.length ? validGM.reduce((s, m) => s + m, 0) / validGM.length : 0,
+    avgOperatingMargin: validOM.length ? validOM.reduce((s, m) => s + m, 0) / validOM.length : 0,
+    avgNetMargin: validNM.length ? validNM.reduce((s, m) => s + m, 0) / validNM.length : 0,
   };
 }
 

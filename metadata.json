@@ -1,5 +1,6 @@
 {
   "name": "Financial Intelligence Engine",
   "description": "Offline-first financial analysis tool for professionals",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

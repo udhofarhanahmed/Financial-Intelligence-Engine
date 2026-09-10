@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Download, FileText, FileSpreadsheet, CheckCircle2 } from 'lucide-react';
-import { generatePDF, generateCSVReport, downloadCSV } from '../../utils/pdf';
+import { Download, FileText, FileSpreadsheet, CheckCircle2, TableProperties } from 'lucide-react';
+import { exportExcelReport, exportVectorPDFReport, exportCSVReport } from '../../utils/exporting';
 import { FinancialMetrics } from '../../types';
 import { EmptyState } from '../ui/EmptyState';
 
@@ -15,7 +15,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
       <EmptyState
         icon="file"
         title="No Reports to Export"
-        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to generate PDF and CSV reports."
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to generate Excel, PDF, and CSV reports."
         action={{
           label: 'Go to Data Doctor',
           onClick: () => {
@@ -30,144 +30,129 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const handlePDF = async () => {
+  const handleExcel = () => {
+    if (!metrics.length) return;
+    try {
+      exportExcelReport(metrics, industry);
+      setSuccess('Multi-tab Excel workbook (.xlsx) downloaded successfully');
+    } catch (err) {
+      console.error('Excel generation failed:', err);
+    } finally {
+      setTimeout(() => setSuccess(null), 3500);
+    }
+  };
+
+  const handlePDF = () => {
     if (!metrics.length) return;
     setIsGenerating(true);
     setSuccess(null);
     try {
-      // Create a temporary element to render the report content
-      const container = document.getElementById('pdf-export-container');
-      if (container) {
-        container.innerHTML = `
-          <div style="font-family: sans-serif;">
-            <h1 style="color: #1e293b; margin-bottom: 8px;">Financial Intelligence Report</h1>
-            <p style="color: #64748b; margin-bottom: 24px;">Industry: ${industry} | Entities: ${new Set(metrics.map(m => m.company)).size}</p>
-            
-            <h2 style="color: #334155; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 16px;">Entity Overview</h2>
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; font-size: 12px;">
-              <thead>
-                <tr style="background-color: #f8fafc;">
-                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #cbd5e1;">Entity</th>
-                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #cbd5e1;">Period</th>
-                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #cbd5e1;">Health Score</th>
-                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #cbd5e1;">Net Margin</th>
-                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #cbd5e1;">Current Ratio</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${metrics.map(m => `
-                  <tr>
-                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">${m.company}</td>
-                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">${m.period}</td>
-                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">${Math.round(m.healthScore)}</td>
-                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">${m.netMargin != null ? (m.netMargin * 100).toFixed(1) + '%' : '-'}</td>
-                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">${m.currentRatio != null ? m.currentRatio.toFixed(2) : '-'}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `;
-        
-        await generatePDF('pdf-export-container', {
-          title: 'Financial Intelligence Report',
-          subtitle: `Industry: ${industry} | Entities: ${new Set(metrics.map(m => m.company)).size}`,
-          includeCharts: true,
-          includeMetrics: true,
-          includeRisks: true
-        });
-        setSuccess('PDF report generated successfully');
-      }
+      exportVectorPDFReport(metrics, industry);
+      setSuccess('Audited vector PDF report downloaded successfully');
     } catch (error) {
       console.error('PDF generation failed:', error);
     } finally {
       setIsGenerating(false);
-      setTimeout(() => setSuccess(null), 3000);
+      setTimeout(() => setSuccess(null), 3500);
     }
   };
 
   const handleCSV = () => {
     if (!metrics.length) return;
-    const csvContent = generateCSVReport(metrics);
-    downloadCSV(csvContent, `financial_report_${new Date().toISOString().split('T')[0]}.csv`);
-    setSuccess('CSV export downloaded successfully');
-    setTimeout(() => setSuccess(null), 3000);
+    exportCSVReport(metrics);
+    setSuccess('RFC-4180 CSV export downloaded successfully');
+    setTimeout(() => setSuccess(null), 3500);
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-6 text-center">
-        <h2 className="text-xl font-bold text-slate-100 mb-2">Generate Reports</h2>
-        <p className="text-sm text-slate-400 mb-8 max-w-md mx-auto">
-          Export your financial analysis, risk insights, and health scores for sharing or offline review.
-        </p>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-6">
+        <div className="text-center mb-8">
+          <h2 className="text-xl font-bold text-slate-100 mb-2">Professional Financial Exports</h2>
+          <p className="text-sm text-slate-400 max-w-lg mx-auto">
+            Generate publication-grade Excel workbooks, audited vector PDF summaries, and clean CSV datasets ready for stakeholders, board packs, and auditors.
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* PDF Export */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Multi-Tab Excel */}
           <button
-            onClick={handlePDF}
+            onClick={handleExcel}
             disabled={isGenerating || !metrics.length}
-            className="flex flex-col items-center justify-center gap-3 p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-indigo-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
+            className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-emerald-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
           >
-            <div className="p-4 bg-indigo-500/10 rounded-full group-hover:bg-indigo-500/20 transition-colors">
-              <FileText size={32} className="text-indigo-400" />
+            <div className="p-3.5 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
+              <TableProperties size={28} className="text-emerald-400" />
             </div>
             <div>
-              <div className="font-semibold text-slate-200">Executive Summary PDF</div>
-              <div className="text-xs text-slate-500 mt-1">Includes charts, health scores, and risk flags</div>
+              <div className="font-semibold text-slate-200">Multi-Tab Excel (.xlsx)</div>
+              <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                6 structured tabs: Summary, Statements, Ratios, DuPont, Altman Z, and Accounting Validation
+              </div>
             </div>
-            <div className="mt-2 flex items-center gap-2 text-sm font-medium text-indigo-400">
-              {isGenerating ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Download size={16} />
-                  Download PDF
-                </>
-              )}
+            <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-emerald-400">
+              <Download size={14} />
+              Download XLSX
             </div>
           </button>
 
-          {/* CSV Export */}
+          {/* Audited PDF */}
+          <button
+            onClick={handlePDF}
+            disabled={isGenerating || !metrics.length}
+            className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-indigo-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
+          >
+            <div className="p-3.5 bg-indigo-500/10 rounded-full group-hover:bg-indigo-500/20 transition-colors">
+              <FileText size={28} className="text-indigo-400" />
+            </div>
+            <div>
+              <div className="font-semibold text-slate-200">Audited PDF Report</div>
+              <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                Vector executive summary with insolvency zone classifications and accounting integrity notes
+              </div>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-indigo-400">
+              <Download size={14} />
+              Download PDF
+            </div>
+          </button>
+
+          {/* Standard CSV */}
           <button
             onClick={handleCSV}
             disabled={isGenerating || !metrics.length}
-            className="flex flex-col items-center justify-center gap-3 p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-emerald-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
+            className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-blue-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
           >
-            <div className="p-4 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
-              <FileSpreadsheet size={32} className="text-emerald-400" />
+            <div className="p-3.5 bg-blue-500/10 rounded-full group-hover:bg-blue-500/20 transition-colors">
+              <FileSpreadsheet size={28} className="text-blue-400" />
             </div>
             <div>
-              <div className="font-semibold text-slate-200">Raw Data & Metrics CSV</div>
-              <div className="text-xs text-slate-500 mt-1">Full dataset with calculated ratios for Excel</div>
+              <div className="font-semibold text-slate-200">Raw & Derived CSV</div>
+              <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                RFC-4180 compliant CSV table suitable for downstream Python, R, or BI tool pipelines
+              </div>
             </div>
-            <div className="mt-2 flex items-center gap-2 text-sm font-medium text-emerald-400">
-              <Download size={16} />
+            <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-blue-400">
+              <Download size={14} />
               Download CSV
             </div>
           </button>
         </div>
 
         {success && (
-          <div className="mt-6 inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-4 py-2 rounded-lg text-sm font-medium animate-in fade-in slide-in-from-bottom-2">
+          <div className="mt-6 flex items-center justify-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-4 py-2.5 rounded-lg text-xs font-medium">
             <CheckCircle2 size={16} />
             {success}
           </div>
         )}
-
-        {!metrics.length && (
-          <div className="mt-6 text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 p-3 rounded-lg inline-block">
-            Upload data in the Data Doctor tab to generate reports.
-          </div>
-        )}
       </div>
 
-      {/* Hidden container for PDF generation */}
-      <div id="pdf-export-container" className="fixed top-[-9999px] left-[-9999px] w-[800px] bg-white text-black p-8">
-        {/* PDF content is injected here by the utility function */}
+      {/* Export Specifications and Integrity Notes */}
+      <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-5 text-xs text-slate-400 space-y-2">
+        <h4 className="font-semibold text-slate-300 uppercase tracking-wider text-[11px]">Audit and Method Transparency</h4>
+        <p>
+          All exported files are compiled strictly using client-side mathematical engines. No calculations rely on unverified defaults or simulated numbers. The Altman Z-Score model specification (Original Public, Z' Private, or Z'' Non-Manufacturing) is recorded alongside each record to ensure auditability.
+        </p>
       </div>
     </div>
   );

@@ -1,11 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { SlidersHorizontal, RefreshCcw, TrendingUp, TrendingDown } from 'lucide-react';
-import { StatCard } from '../ui/StatCard';
+import { SlidersHorizontal, RefreshCcw, TrendingUp, TrendingDown, BookmarkPlus, Check } from 'lucide-react';
 import { HealthGauge } from '../ui/HealthGauge';
-import { calculateMetrics, calculateHealthScore, analyzeRisks } from '../../utils/financial';
+import { calculateMetrics } from '../../utils/financial';
+import { applyMapping } from '../../utils/mapping';
 import { fmt } from '../../utils/formatting';
-import { FinancialMetrics, RawDataRow, MappedDataRow, ColumnMapping, IndustryThresholds } from '../../types';
-import { INDUSTRIES } from '../../constants/industries';
+import { FinancialMetrics, RawDataRow, MappedDataRow, ColumnMapping } from '../../types';
 import { EmptyState } from '../ui/EmptyState';
 
 interface ScenarioSandboxTabProps {
@@ -34,6 +33,8 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
 
   const companies = [...new Set(rawData.map((r) => String(r[mapping.company || ''] || '')))].filter(Boolean);
   const [selectedCompany, setSelectedCompany] = useState(companies[0] || '');
+  const [scenarioName, setScenarioName] = useState('');
+  const [savedSuccess, setSavedSuccess] = useState(false);
 
   const [adjustments, setAdjustments] = useState({
     revenue: 0,
@@ -43,69 +44,99 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
     totalLiabilities: 0,
   });
 
-  const baseRow = useMemo(() => {
-    if (!selectedCompany) return null;
-    const rows = rawData.filter((r) => String(r[mapping.company || '']) === selectedCompany);
-    // Get latest period
-    return rows.sort((a, b) => {
+  const { mappedBaseRow, mappedPrevRow } = useMemo(() => {
+    if (!selectedCompany) return { mappedBaseRow: null, mappedPrevRow: null };
+    const rawCompanyRows = rawData.filter((r) => String(r[mapping.company || '']) === selectedCompany);
+    
+    // Sort chronologically
+    const sorted = [...rawCompanyRows].sort((a, b) => {
       const pA = Number(a[mapping.period || '']) || 0;
       const pB = Number(b[mapping.period || '']) || 0;
-      return pB - pA;
-    })[0];
+      return pA - pB;
+    });
+
+    const mapped = applyMapping(sorted, mapping);
+    const latest = mapped[mapped.length - 1] ?? null;
+    const prev = mapped.length > 1 ? mapped[mapped.length - 2] : null;
+
+    return { mappedBaseRow: latest, mappedPrevRow: prev };
   }, [rawData, mapping, selectedCompany]);
 
   const baseMetrics = useMemo(() => {
-    if (!baseRow) return null;
-    const m = calculateMetrics(baseRow as MappedDataRow, null);
-    const flags = analyzeRisks(m, industry);
-    
-    const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
-    const mappedCount = requiredFields.filter(f => baseRow[f as keyof MappedDataRow] !== undefined && baseRow[f as keyof MappedDataRow] !== null && baseRow[f as keyof MappedDataRow] !== '').length;
-    
-    const score = calculateHealthScore(flags, mappedCount >= 3);
-    return { ...m, riskFlags: flags, healthScore: score };
-  }, [baseRow, industry]);
+    if (!mappedBaseRow) return null;
+    return calculateMetrics(mappedBaseRow, mappedPrevRow, industry);
+  }, [mappedBaseRow, mappedPrevRow, industry]);
 
   const scenarioMetrics = useMemo(() => {
-    if (!baseRow || !baseMetrics) return null;
+    if (!mappedBaseRow) return null;
 
-    // Apply adjustments to raw values
-    const rev = Number(baseRow[mapping.revenue || 'revenue'] || 0) * (1 + adjustments.revenue / 100);
-    const cogs = Number(baseRow[mapping.cogs || 'cogs'] || 0) * (1 + adjustments.cogs / 100);
-    const opex = Number(baseRow[mapping.operatingExpenses || 'operatingExpenses'] || 0) * (1 + adjustments.operatingExpenses / 100);
-    const assets = Number(baseRow[mapping.totalAssets || 'totalAssets'] || 0) * (1 + adjustments.totalAssets / 100);
-    const liab = Number(baseRow[mapping.totalLiabilities || 'totalLiabilities'] || 0) * (1 + adjustments.totalLiabilities / 100);
+    // Adjust revenue, cogs, opex, assets, liabilities safely without assuming 0
+    const rev = mappedBaseRow.revenue != null
+      ? mappedBaseRow.revenue * (1 + adjustments.revenue / 100)
+      : null;
 
-    // Recalculate derived values
-    const gp = rev - cogs;
-    const opInc = gp - opex;
-    const intExp = Number(baseRow[mapping.interestExpense || 'interestExpense'] || 0);
-    const taxExp = Number(baseRow[mapping.taxExpense || 'taxExpense'] || 0);
-    const netInc = opInc - intExp - taxExp;
-    const equity = assets - liab;
+    const cogs = mappedBaseRow.cogs != null
+      ? mappedBaseRow.cogs * (1 + adjustments.cogs / 100)
+      : null;
+
+    const opex = mappedBaseRow.operatingExpenses != null
+      ? mappedBaseRow.operatingExpenses * (1 + adjustments.operatingExpenses / 100)
+      : null;
+
+    const assets = mappedBaseRow.totalAssets != null
+      ? mappedBaseRow.totalAssets * (1 + adjustments.totalAssets / 100)
+      : null;
+
+    const liab = mappedBaseRow.totalLiabilities != null
+      ? mappedBaseRow.totalLiabilities * (1 + adjustments.totalLiabilities / 100)
+      : null;
+
+    // Derived accounting flow
+    let gp: number | null = null;
+    if (rev != null && cogs != null) {
+      gp = rev - cogs;
+    } else if (mappedBaseRow.grossProfit != null) {
+      gp = mappedBaseRow.grossProfit * (1 + adjustments.revenue / 100);
+    }
+
+    let opInc: number | null = null;
+    if (gp != null && opex != null) {
+      opInc = gp - opex;
+    } else if (mappedBaseRow.operatingIncome != null) {
+      opInc = mappedBaseRow.operatingIncome * (1 + (adjustments.revenue - adjustments.cogs) / 100);
+    }
+
+    let netInc: number | null = null;
+    if (opInc != null) {
+      const intExp = mappedBaseRow.interestExpense ?? 0;
+      const taxExp = mappedBaseRow.taxExpense ?? 0;
+      netInc = opInc - intExp - taxExp;
+    } else if (mappedBaseRow.netIncome != null) {
+      netInc = mappedBaseRow.netIncome * (1 + adjustments.revenue / 100);
+    }
+
+    let equity: number | null = null;
+    if (assets != null && liab != null) {
+      equity = assets - liab;
+    } else if (mappedBaseRow.shareholdersEquity != null) {
+      equity = mappedBaseRow.shareholdersEquity;
+    }
 
     const simRow: MappedDataRow = {
-      ...baseRow,
-      revenue: rev,
-      cogs: cogs,
-      operatingExpenses: opex,
-      totalAssets: assets,
-      totalLiabilities: liab,
-      grossProfit: gp,
-      operatingIncome: opInc,
-      netIncome: netInc,
-      shareholdersEquity: equity,
+      ...mappedBaseRow,
+      revenue: rev ?? undefined,
+      cogs: cogs ?? undefined,
+      operatingExpenses: opex ?? undefined,
+      totalAssets: assets ?? undefined,
+      totalLiabilities: liab ?? undefined,
+      grossProfit: gp ?? undefined,
+      operatingIncome: opInc ?? undefined,
+      netIncome: netInc ?? undefined,
+      shareholdersEquity: equity ?? undefined,
     };
 
-    const m = calculateMetrics(simRow, null);
-    const flags = analyzeRisks(m, industry);
-    
-    const requiredFields = ['revenue', 'totalAssets', 'netIncome', 'shareholdersEquity'];
-    const mappedCount = requiredFields.filter(f => simRow[f as keyof MappedDataRow] !== undefined && simRow[f as keyof MappedDataRow] !== null && simRow[f as keyof MappedDataRow] !== '').length;
-    
-    const score = calculateHealthScore(flags, mappedCount >= 3);
-    return { ...m, riskFlags: flags, healthScore: score };
-  }, [baseRow, baseMetrics, adjustments, mapping, industry]);
+    return calculateMetrics(simRow, mappedPrevRow, industry);
+  }, [mappedBaseRow, mappedPrevRow, adjustments, industry]);
 
   if (!baseMetrics || !scenarioMetrics) {
     return <div className="text-slate-500 text-sm">Select a company to begin scenario analysis.</div>;
@@ -218,6 +249,45 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Save Scenario Form */}
+          <div className="pt-4 border-t border-slate-700/60 space-y-3">
+            <label className="text-xs font-medium text-slate-400">Save Scenario</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Scenario Name (e.g. Downturn -15%)"
+                value={scenarioName}
+                onChange={(e) => setScenarioName(e.target.value)}
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
+              />
+              <button
+                disabled={!scenarioName.trim()}
+                onClick={() => {
+                  try {
+                    const saved = JSON.parse(localStorage.getItem('fie_saved_scenarios') || '[]');
+                    const newScenario = {
+                      id: `scen_${Date.now()}`,
+                      name: scenarioName.trim(),
+                      company: selectedCompany,
+                      params: adjustments,
+                      createdAt: new Date().toISOString(),
+                    };
+                    localStorage.setItem('fie_saved_scenarios', JSON.stringify([newScenario, ...saved]));
+                    setScenarioName('');
+                    setSavedSuccess(true);
+                    setTimeout(() => setSavedSuccess(false), 2500);
+                  } catch (e) {
+                    console.error('Failed to save scenario', e);
+                  }
+                }}
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
+              >
+                {savedSuccess ? <Check size={13} className="text-emerald-300" /> : <BookmarkPlus size={13} />}
+                <span>{savedSuccess ? 'Saved!' : 'Save'}</span>
+              </button>
+            </div>
           </div>
         </div>
 

@@ -25,9 +25,11 @@ import { useFinancialData } from './hooks/useFinancialData';
 import { useSettings } from './hooks/useSettings';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useOnboarding } from './hooks/useOnboarding';
-import { ToastMessage } from './types';
+import { ToastMessage, SavedProject } from './types';
 import { DEMO_DATA } from './constants/demoData';
 import { COLUMN_ALIASES } from './constants/columnAliases';
+import { MethodologyModal } from './components/ui/MethodologyModal';
+import { ProjectsModal } from './components/ui/ProjectsModal';
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -44,6 +46,8 @@ function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showMethodology, setShowMethodology] = useState(false);
+  const [showProjects, setShowProjects] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const { settings, updateSettings, resetSettings, importData, exportData } = useSettings();
@@ -58,7 +62,7 @@ function App() {
     handleDataLoaded,
     clearData,
     loadDemoData,
-  } = useFinancialData(settings.industry, settings.showDemoData);
+  } = useFinancialData(settings.industry, settings.showDemoData, settings.weights);
 
   const { state: onboardingState, steps: onboardingSteps, next: nextOnboarding, skip: skipOnboarding, isComplete: onboardingComplete, isDismissed: onboardingDismissed } = useOnboarding();
 
@@ -173,9 +177,32 @@ function App() {
         isProcessing={isProcessing}
         toasts={toasts}
         dismissToast={dismissToast}
+        onOpenMethodology={() => setShowMethodology(true)}
+        onOpenProjects={() => setShowProjects(true)}
       >
         {renderTab()}
       </AppLayout>
+
+      {/* Methodology & Standards Documentation Modal */}
+      <MethodologyModal
+        isOpen={showMethodology}
+        onClose={() => setShowMethodology(false)}
+      />
+
+      {/* Projects Persistence Management Modal */}
+      <ProjectsModal
+        isOpen={showProjects}
+        onClose={() => setShowProjects(false)}
+        currentRawData={rawData}
+        currentMapping={mapping}
+        currentIndustry={industry}
+        onLoadProject={(proj: SavedProject) => {
+          handleDataLoaded(proj.rawData, proj.mapping);
+          setIndustry(proj.industry);
+          updateSettings({ industry: proj.industry });
+          addToast(`Loaded analysis project: ${proj.name}`, 'success');
+        }}
+      />
 
       {isProcessing && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">

@@ -1,5 +1,6 @@
 import { COLUMN_ALIASES } from '../constants/columnAliases';
 import { RawDataRow, MappedDataRow, ColumnMapping, ColumnConfidence, MappingReview } from '../types';
+import { parseFinancialValue } from './parsing';
 
 // Enhanced fuzzy matching with confidence scoring
 export function autoMapColumns(headers: string[]): ColumnMapping {
@@ -116,20 +117,29 @@ export function getMappingReview(headers: string[]): MappingReview {
 
 export function applyMapping(rows: RawDataRow[], mapping: ColumnMapping): MappedDataRow[] {
   return rows.map((row) => {
-    const mapped: any = {};
+    const mapped: Record<string, any> = {};
 
     Object.entries(mapping).forEach(([canonical, rawCol]) => {
-      let rawVal = row[rawCol];
+      const rawVal = row[rawCol];
       if (canonical === 'company') {
-        mapped[canonical] = rawVal ? String(rawVal) : 'Unknown';
-      } else {
-        let numVal: number | null = null;
-        if (typeof rawVal === 'string') {
-          numVal = parseFloat(rawVal.replace(/[$,€£%\s]/g, '')) || null;
-        } else if (typeof rawVal === 'number') {
-          numVal = rawVal;
+        mapped[canonical] = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : 'Unknown';
+      } else if (canonical === 'period') {
+        if (typeof rawVal === 'number') {
+          mapped[canonical] = Math.round(rawVal);
+        } else if (typeof rawVal === 'string') {
+          // Extract 4-digit year or number
+          const match = rawVal.match(/\b(19\d\d|20\d\d)\b/);
+          if (match) {
+            mapped[canonical] = parseInt(match[1], 10);
+          } else {
+            const parsed = parseFinancialValue(rawVal);
+            mapped[canonical] = parsed !== null ? Math.round(parsed) : null;
+          }
+        } else {
+          mapped[canonical] = null;
         }
-        mapped[canonical] = numVal;
+      } else {
+        mapped[canonical] = parseFinancialValue(rawVal);
       }
     });
 

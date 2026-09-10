@@ -21,6 +21,8 @@ interface AppLayoutProps {
   isProcessing: boolean
   toasts: ToastMessage[]
   dismissToast: (id: string) => void
+  onOpenMethodology?: () => void
+  onOpenProjects?: () => void
 }
 
 export function AppLayout({
@@ -37,6 +39,8 @@ export function AppLayout({
   isProcessing,
   toasts,
   dismissToast,
+  onOpenMethodology,
+  onOpenProjects,
 }: AppLayoutProps) {
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex" style={{ fontFamily: "'IBM Plex Sans', 'DM Sans', system-ui, sans-serif" }}>
@@ -84,6 +88,8 @@ export function AppLayout({
             tabs={tabs}
             industry={industry}
             metrics={metrics}
+            onOpenMethodology={onOpenMethodology}
+            onOpenProjects={onOpenProjects}
           />
           <ErrorBoundary>
             {children}

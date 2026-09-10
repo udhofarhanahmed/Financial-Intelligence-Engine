@@ -1,12 +1,16 @@
 import { useState, useCallback, useEffect } from 'react';
-import { FinancialMetrics, RawDataRow, ColumnMapping } from '../types';
+import { FinancialMetrics, RawDataRow, ColumnMapping, MetricWeights } from '../types';
 import { processDatasetBatch } from '../utils/financial';
 import { applyMapping, autoMapColumns } from '../utils/mapping';
 import { DEMO_DATA } from '../constants/demoData';
 import { loadStorage, saveStorage } from '../utils/storage';
 import { COLUMN_ALIASES } from '../constants/columnAliases';
 
-export function useFinancialData(initialIndustry: string = 'default', showDemoData: boolean = true) {
+export function useFinancialData(
+  initialIndustry: string = 'default',
+  showDemoData: boolean = true,
+  customWeights?: MetricWeights
+) {
   const [industry, setIndustry] = useState(initialIndustry);
   const [rawData, setRawData] = useState<RawDataRow[] | null>(null);
   const [metrics, setMetrics] = useState<FinancialMetrics[]>([]);
@@ -30,7 +34,7 @@ export function useFinancialData(initialIndustry: string = 'default', showDemoDa
       setMapping(newMapping);
 
       setTimeout(() => {
-        const processed = processDatasetBatch(applyMapping(data, newMapping), newMapping, industry);
+        const processed = processDatasetBatch(applyMapping(data, newMapping), newMapping, industry, 100, customWeights);
         setMetrics(processed);
         setRawData(data);
         setUsingDemo(false);
@@ -42,36 +46,36 @@ export function useFinancialData(initialIndustry: string = 'default', showDemoDa
         saveStorage({ lastUpload: timestamp });
       }, 50);
     },
-    [industry]
+    [industry, customWeights]
   );
 
   useEffect(() => {
     if (rawData && Object.keys(mapping).length > 0) {
       setIsProcessing(true);
       setTimeout(() => {
-        const processed = processDatasetBatch(applyMapping(rawData, mapping), mapping, industry);
+        const processed = processDatasetBatch(applyMapping(rawData, mapping), mapping, industry, 100, customWeights);
         setMetrics(processed);
         setIsProcessing(false);
       }, 50);
     } else if (showDemoData) {
       const demoMapping = Object.fromEntries(Object.keys(COLUMN_ALIASES).map((k) => [k, k]));
-      const processed = processDatasetBatch(DEMO_DATA as RawDataRow[], demoMapping, industry);
+      const processed = processDatasetBatch(DEMO_DATA as RawDataRow[], demoMapping, industry, 100, customWeights);
       setMetrics(processed);
       setUsingDemo(true);
     } else {
       setMetrics([]);
       setUsingDemo(false);
     }
-  }, [industry, rawData, mapping, showDemoData]);
+  }, [industry, rawData, mapping, showDemoData, customWeights]);
 
   const loadDemoData = useCallback(() => {
     setRawData(null);
     setMapping({});
     const demoMapping = Object.fromEntries(Object.keys(COLUMN_ALIASES).map((k) => [k, k]));
-    const processed = processDatasetBatch(DEMO_DATA as RawDataRow[], demoMapping, industry);
+    const processed = processDatasetBatch(DEMO_DATA as RawDataRow[], demoMapping, industry, 100, customWeights);
     setMetrics(processed);
     setUsingDemo(true);
-  }, [industry]);
+  }, [industry, customWeights]);
 
   const clearData = useCallback(() => {
     setRawData(null);

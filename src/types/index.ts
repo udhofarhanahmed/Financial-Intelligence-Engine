@@ -118,6 +118,7 @@ export interface MappedDataRow {
   currentLiabilities?: number;
   totalDebt?: number;
   shareholdersEquity?: number;
+  marketCap?: number;
   retainedEarnings?: number;
   interestExpense?: number;
   operatingCashFlow?: number;
@@ -125,6 +126,90 @@ export interface MappedDataRow {
   operatingExpenses?: number;
   depreciationAmortization?: number;
   taxExpense?: number;
+}
+
+export interface AltmanComponent {
+  name: string;
+  code: string;
+  factorValue: number | null;
+  coefficient: number;
+  weightedValue: number | null;
+  formula: string;
+  description: string;
+}
+
+export interface AltmanZResult {
+  score: number | null;
+  model: 'original' | 'z_prime' | 'z_double_prime';
+  modelName: string;
+  zone: 'SAFE' | 'GREY' | 'DISTRESS' | 'UNAVAILABLE';
+  zoneLabel: string;
+  applicability: string;
+  warning?: string;
+  components: AltmanComponent[];
+}
+
+export interface AccountingValidation {
+  balanceSheetBalanced: boolean | null;
+  balanceSheetDiscrepancy: number | null;
+  balanceSheetDiscrepancyPct: number | null;
+  grossProfitReconciled: boolean | null;
+  grossProfitDiscrepancy: number | null;
+  operatingIncomeReconciled: boolean | null;
+  operatingIncomeDiscrepancy: number | null;
+  netIncomeReconciled: boolean | null;
+  netIncomeDiscrepancy: number | null;
+  notes: string[];
+}
+
+export interface HealthCategoryScores {
+  liquidity: number | null;
+  profitability: number | null;
+  solvency: number | null;
+  efficiency: number | null;
+  growth: number | null;
+  overall: number | null;
+  rating: 'Excellent' | 'Strong' | 'Fair' | 'Weak' | 'Critical' | 'Insufficient Data';
+  ratingColor: string;
+  dataCompleteness: number; // 0 - 100%
+  strengths: string[];
+  weaknesses: string[];
+  whySummary: string;
+}
+
+export interface CalculationInput {
+  name: string;
+  rawKey?: string;
+  value: number | null;
+  formatted: string;
+  source: 'Reported Value' | 'Derived Metric' | 'Constant';
+}
+
+export interface CalculationAudit {
+  metricKey: string;
+  metricLabel: string;
+  category: string;
+  status: 'REPORTED' | 'DERIVED' | 'UNAVAILABLE';
+  finalValue: number | null;
+  formattedValue: string;
+  formula: string;
+  inputs: CalculationInput[];
+  explanation: string;
+  notes?: string;
+}
+
+export interface SavedProject {
+  id: string;
+  name: string;
+  updatedAt: string;
+  createdAt: string;
+  companyCount: number;
+  companies: string[];
+  periodCount: number;
+  industry: string;
+  rawData: RawDataRow[];
+  mapping: ColumnMapping;
+  notes?: string;
 }
 
 export interface FinancialMetrics {
@@ -160,6 +245,7 @@ export interface FinancialMetrics {
   _mve_tl: number | null;
   _s_ta: number | null;
   altmanZ: number | null;
+  altmanDetails?: AltmanZResult;
   dupontNetMargin: number | null;
   dupontAssetTurnover: number | null;
   dupontEquityMultiplier: number | null;
@@ -170,6 +256,9 @@ export interface FinancialMetrics {
   freeCashFlow: number | null;
   riskFlags: RiskFlag[];
   healthScore: number | null;
+  healthDetails?: HealthCategoryScores;
+  accountingValidation?: AccountingValidation;
+  auditTrail?: Record<string, CalculationAudit>;
 }
 
 export interface RiskFlag {
