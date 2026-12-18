@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { RawDataRow, ParseStatus, ParseProgress, SavedProject } from '../types';
-import { parseFinancialFile, ParseFileResult } from '../utils/fileParser';
+import type { ParseFileResult } from '../utils/fileParser';
 
 interface UseFileParserReturn {
   status: ParseStatus;
@@ -42,6 +42,7 @@ export function useFileParser(): UseFileParserReturn {
       setCurrentFile(file);
 
       try {
+        const { parseFinancialFile } = await import('../utils/fileParser');
         const result = await parseFinancialFile(file, targetSheet, (ratio) => {
           if (!isCancelledRef.current) {
             setProgress({ current: Math.round(ratio * 100), total: 100 });

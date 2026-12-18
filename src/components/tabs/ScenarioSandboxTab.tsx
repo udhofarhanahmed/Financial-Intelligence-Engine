@@ -14,25 +14,10 @@ interface ScenarioSandboxTabProps {
 }
 
 export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandboxTabProps) {
-  if (!rawData || rawData.length === 0) {
-    return (
-      <EmptyState
-        icon="inbox"
-        title="No Data for Scenarios"
-        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to run scenario models."
-        action={{
-          label: 'Go to Data Doctor',
-          onClick: () => {
-            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
-            window.dispatchEvent(event);
-          },
-        }}
-      />
-    );
-  }
+  const companies = [...new Set((rawData ?? []).map((r) => String(r[mapping.company || ''] || '')))].filter(Boolean);
+  const [selectedCompany, setSelectedCompany] = useState('');
+  const activeCompany = companies.includes(selectedCompany) ? selectedCompany : companies[0] ?? '';
 
-  const companies = [...new Set(rawData.map((r) => String(r[mapping.company || ''] || '')))].filter(Boolean);
-  const [selectedCompany, setSelectedCompany] = useState(companies[0] || '');
   const [scenarioName, setScenarioName] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -45,8 +30,8 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
   });
 
   const { mappedBaseRow, mappedPrevRow } = useMemo(() => {
-    if (!selectedCompany) return { mappedBaseRow: null, mappedPrevRow: null };
-    const rawCompanyRows = rawData.filter((r) => String(r[mapping.company || '']) === selectedCompany);
+    if (!activeCompany) return { mappedBaseRow: null, mappedPrevRow: null };
+    const rawCompanyRows = rawData.filter((r) => String(r[mapping.company || '']) === activeCompany);
     
     // Sort chronologically
     const sorted = [...rawCompanyRows].sort((a, b) => {
@@ -60,7 +45,7 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
     const prev = mapped.length > 1 ? mapped[mapped.length - 2] : null;
 
     return { mappedBaseRow: latest, mappedPrevRow: prev };
-  }, [rawData, mapping, selectedCompany]);
+  }, [rawData, mapping, activeCompany]);
 
   const baseMetrics = useMemo(() => {
     if (!mappedBaseRow) return null;
@@ -138,6 +123,23 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
     return calculateMetrics(simRow, mappedPrevRow, industry);
   }, [mappedBaseRow, mappedPrevRow, adjustments, industry]);
 
+  if (!rawData || rawData.length === 0) {
+    return (
+      <EmptyState
+        icon="inbox"
+        title="No Data for Scenarios"
+        description="Upload a CSV/Excel file in the Data Doctor tab or enable demo data in Settings to run scenario models."
+        action={{
+          label: 'Go to Data Doctor',
+          onClick: () => {
+            const event = new CustomEvent('navigate', { detail: { tab: 'doctor' } });
+            window.dispatchEvent(event);
+          },
+        }}
+      />
+    );
+  }
+
   if (!baseMetrics || !scenarioMetrics) {
     return <div className="text-slate-500 text-sm">Select a company to begin scenario analysis.</div>;
   }
@@ -199,7 +201,7 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
           </div>
         </div>
         <select
-          value={selectedCompany}
+          value={activeCompany}
           onChange={(e) => setSelectedCompany(e.target.value)}
           className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none"
         >
@@ -270,7 +272,7 @@ export function ScenarioSandboxTab({ rawData, mapping, industry }: ScenarioSandb
                     const newScenario = {
                       id: `scen_${Date.now()}`,
                       name: scenarioName.trim(),
-                      company: selectedCompany,
+                      company: activeCompany,
                       params: adjustments,
                       createdAt: new Date().toISOString(),
                     };

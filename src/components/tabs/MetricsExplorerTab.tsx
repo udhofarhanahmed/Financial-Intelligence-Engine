@@ -13,6 +13,17 @@ interface MetricsExplorerTabProps {
 }
 
 export function MetricsExplorerTab({ metrics }: MetricsExplorerTabProps) {
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('All');
+  const [companyFilter, setCompanyFilter] = useState('All');
+  const [tooltip, setTooltip] = useState<{ def: typeof METRIC_DEFS[0]; x: number; y: number } | null>(null);
+
+  const [selectedAudit, setSelectedAudit] = useState<CalculationAudit | null>(null);
+  const [selectedAltman, setSelectedAltman] = useState<{
+    altman: any;
+    company: string;
+    period: number;
+  } | null>(null);
   if (!metrics || metrics.length === 0) {
     return (
       <EmptyState
@@ -29,18 +40,6 @@ export function MetricsExplorerTab({ metrics }: MetricsExplorerTabProps) {
       />
     );
   }
-
-  const [search, setSearch] = useState('');
-  const [catFilter, setCatFilter] = useState('All');
-  const [companyFilter, setCompanyFilter] = useState('All');
-  const [tooltip, setTooltip] = useState<{ def: typeof METRIC_DEFS[0]; x: number; y: number } | null>(null);
-
-  const [selectedAudit, setSelectedAudit] = useState<CalculationAudit | null>(null);
-  const [selectedAltman, setSelectedAltman] = useState<{
-    altman: any;
-    company: string;
-    period: number;
-  } | null>(null);
 
   const companies = ['All', ...new Set(metrics.map((m) => m.company))];
   const cats = ['All', 'Liquidity', 'Profitability', 'Leverage', 'Efficiency', 'Growth', 'Advanced'];

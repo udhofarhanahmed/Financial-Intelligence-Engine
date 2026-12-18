@@ -11,6 +11,13 @@ interface PeerComparisonTabProps {
 }
 
 export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
+  const companies = [...new Set((metrics ?? []).map((m) => m.company))];
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [chartType, setChartType] = useState<'radar' | 'bar' | 'trend'>('radar');
+  const [metricKey, setMetricKey] = useState('netMargin');
+  const selectedCompanies = selected === null
+    ? companies.slice(0, 3)
+    : selected.filter((company) => companies.includes(company));
   if (!metrics || metrics.length === 0) {
     return (
       <EmptyState
@@ -27,11 +34,6 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
       />
     );
   }
-
-  const companies = [...new Set(metrics.map((m) => m.company))];
-  const [selected, setSelected] = useState<string[]>(companies.slice(0, 3));
-  const [chartType, setChartType] = useState<'radar' | 'bar' | 'trend'>('radar');
-  const [metricKey, setMetricKey] = useState('netMargin');
 
   const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
@@ -51,7 +53,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
 
   const radarData = RADAR_AXES.map((axis) => {
     const point: Record<string, string | number> = { axis: axis.label };
-    selected.forEach((c, i) => {
+    selectedCompanies.forEach((c, i) => {
       const m = latestBy(c);
       const v = m?.[axis.key as keyof FinancialMetrics] as number | undefined;
       point[c] = v != null ? Math.min(1, Math.max(0, v / axis.max)) * 100 : 0;
@@ -59,7 +61,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
     return point;
   });
 
-  const barData = selected.map((c) => {
+  const barData = selectedCompanies.map((c) => {
     const m = latestBy(c);
     const v = m?.[metricKey as keyof FinancialMetrics] as number | undefined;
     const isPct = ['grossMargin', 'operatingMargin', 'netMargin', 'roe', 'roa'].includes(metricKey);
@@ -71,7 +73,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
 
   const trendData = [...new Set(metrics.map((m) => m.period))].sort().map((period) => {
     const point: Record<string, string | number | null> = { period };
-    selected.forEach((c) => {
+    selectedCompanies.forEach((c) => {
       const m = metrics.find((r) => r.company === c && r.period === period);
       const v = m?.[metricKey as keyof FinancialMetrics] as number | undefined;
       const isPct = ['grossMargin', 'operatingMargin', 'netMargin', 'roe', 'roa'].includes(metricKey);
@@ -89,9 +91,16 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
           {companies.map((c) => (
             <button
               key={c}
-              onClick={() => setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : s.length < 5 ? [...s, c] : s))}
+              onClick={() => setSelected((current) => {
+                const currentSelection = current ?? companies.slice(0, 3);
+                return currentSelection.includes(c)
+                  ? currentSelection.filter((company) => company !== c)
+                  : currentSelection.length < 5
+                    ? [...currentSelection, c]
+                    : currentSelection;
+              })}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                selected.includes(c) ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+                selectedCompanies.includes(c) ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
               }`}
             >
               {c}
@@ -134,7 +143,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
               <PolarGrid stroke="var(--chart-grid, #334155)" />
               <PolarAngleAxis dataKey="axis" tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <PolarRadiusAxis domain={[0, 100]} tick={false} />
-              {selected.map((c, i) => (
+              {selectedCompanies.map((c, i) => (
                 <Radar key={c} name={c} dataKey={c} stroke={COLORS[i]} fill={COLORS[i]} fillOpacity={0.15} />
               ))}
               <Legend />
@@ -158,7 +167,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
               <CustomTooltip />
               <Legend />
-              {selected.map((c, i) => (
+              {selectedCompanies.map((c, i) => (
                 <Line key={c} type="monotone" dataKey={c} stroke={COLORS[i]} strokeWidth={2} dot={{ fill: COLORS[i], r: 4 }} connectNulls />
               ))}
             </LineChart>
@@ -182,7 +191,7 @@ export function PeerComparisonTab({ metrics }: PeerComparisonTabProps) {
             </tr>
           </thead>
           <tbody>
-            {selected
+            {selectedCompanies
               .map((c) => latestBy(c))
               .filter(Boolean)
               .sort((a, b) => (b?.healthScore || 0) - (a?.healthScore || 0))

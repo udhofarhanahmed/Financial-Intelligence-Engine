@@ -82,11 +82,9 @@ export default defineConfig(({mode}) => {
     build: {
       outDir: 'dist',
       sourcemap: true,
-      minify: 'terser',
       rollupOptions: {
         output: {
           manualChunks: {
-            vendor: ['react', 'react-dom'],
             charts: ['recharts'],
             utils: ['papaparse']
           }

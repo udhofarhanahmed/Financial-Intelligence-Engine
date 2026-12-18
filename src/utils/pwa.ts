@@ -4,28 +4,34 @@ export interface InstallPromptEvent extends Event {
 }
 
 let deferredPrompt: InstallPromptEvent | null = null
+const installPromptListeners = new Set<() => void>()
 
-export function setupInstallPrompt(): Promise<boolean> {
-  return new Promise((resolve) => {
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault()
-      deferredPrompt = e as InstallPromptEvent
-      resolve(true)
-    })
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault()
+    deferredPrompt = event as InstallPromptEvent
+    installPromptListeners.forEach((listener) => listener())
+  })
 
-    // Timeout if no prompt after 2 seconds
-    setTimeout(() => resolve(false), 2000)
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null
   })
 }
 
-export async function triggerInstall(): Promise<boolean> {
-  if (!deferredPrompt) {
-    return false
-  }
+export function setupInstallPrompt(onAvailable: () => void): () => void {
+  installPromptListeners.add(onAvailable)
+  if (deferredPrompt) onAvailable()
 
-  deferredPrompt.prompt()
-  const { outcome } = await deferredPrompt.userChoice
+  return () => installPromptListeners.delete(onAvailable)
+}
+
+export async function triggerInstall(): Promise<boolean> {
+  const promptEvent = deferredPrompt
+  if (!promptEvent) return false
+
   deferredPrompt = null
+  await promptEvent.prompt()
+  const { outcome } = await promptEvent.userChoice
 
   return outcome === 'accepted'
 }

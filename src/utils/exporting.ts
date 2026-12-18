@@ -160,7 +160,7 @@ export function exportVectorPDFReport(
     margin,
     19
   );
-  doc.text(`Generated: ${new Date().toLocaleDateString()} | FIE v4.0`, margin, 24);
+  doc.text(`Generated: ${new Date().toLocaleDateString()} | Financial Intelligence Engine`, margin, 24);
 
   y = 36;
 

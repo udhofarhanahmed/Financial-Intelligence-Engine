@@ -35,7 +35,6 @@ import {
   setActiveProjectId,
   syncProjectsFromIndexedDB,
 } from '../../utils/projects';
-import { parseFinancialFile } from '../../utils/fileParser';
 import { autoMapColumns } from '../../utils/mapping';
 
 interface ProjectsModalProps {
@@ -213,6 +212,7 @@ export function ProjectsModal({
 
       // If it's a CSV, TSV, or Excel file
       if (['csv', 'tsv', 'tab', 'txt', 'xlsx', 'xls', 'xlsm', 'xlsb'].includes(ext)) {
+        const { parseFinancialFile } = await import('../../utils/fileParser');
         const result = await parseFinancialFile(file);
         if (!result || !result.data || result.data.length === 0) {
           throw new Error('No data could be extracted from this file.');
@@ -632,7 +632,7 @@ export function ProjectsModal({
         {/* Footer */}
         <div className="px-6 py-3.5 bg-slate-950/70 border-t border-slate-800 flex items-center justify-between">
           <span className="text-[11px] text-slate-500">
-            FIE v4.0 Storage Engine · Fully offline compatible
+            Offline-compatible project storage
           </span>
           <button
             onClick={onClose}
