@@ -156,7 +156,7 @@ export function DashboardTab({ metrics, industry, isLoading = false }: Dashboard
             <Scale size={15} />
             <span className="font-medium">Double-Entry Accounting Verified: Assets = Liabilities + Equity across active records.</span>
           </div>
-          <span className="text-[11px] text-slate-400 font-mono">FIE v4.0 Provenance Engine</span>
+          <span className="text-[11px] text-slate-400">Calculation provenance available</span>
         </div>
       )}
 

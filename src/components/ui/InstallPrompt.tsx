@@ -1,30 +1,33 @@
 import React, { useState, useEffect } from 'react'
 import { Download, X } from 'lucide-react'
-import { triggerInstall, isPWAInstalled } from '../../utils/pwa'
+import { triggerInstall, isPWAInstalled, setupInstallPrompt } from '../../utils/pwa'
 
 export function InstallPrompt() {
   const [showPrompt, setShowPrompt] = useState(false)
   const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
-    // Don't show if already installed or dismissed
     if (isPWAInstalled() || dismissed) return
 
-    // Check localStorage for previous dismissal
     const previouslyDismissed = localStorage.getItem('fie_install_dismissed')
     if (previouslyDismissed) return
 
-    // Show prompt after 30 seconds
-    const timer = setTimeout(() => {
-      setShowPrompt(true)
-    }, 30000)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const stopListening = setupInstallPrompt(() => {
+      if (timer) return
+      timer = setTimeout(() => setShowPrompt(true), 30000)
+    })
 
-    return () => clearTimeout(timer)
+    return () => {
+      stopListening()
+      if (timer) clearTimeout(timer)
+    }
   }, [dismissed])
 
   const handleInstall = async () => {
-    const installed = await triggerInstall()
-    if (installed) {
+    try {
+      await triggerInstall()
+    } finally {
       setShowPrompt(false)
     }
   }
@@ -38,7 +41,7 @@ export function InstallPrompt() {
   if (!showPrompt) return null
 
   return (
-    <div className="fixed bottom-20 right-4 bg-slate-800 border border-slate-600 rounded-xl p-4 shadow-xl max-w-sm z-50">
+    <div role="status" aria-live="polite" className="fixed bottom-20 right-4 bg-slate-800 border border-slate-600 rounded-xl p-4 shadow-xl max-w-sm z-50">
       <div className="flex items-start gap-3">
         <div className="p-2 bg-indigo-500/20 rounded-lg">
           <Download size={20} className="text-indigo-400" />
@@ -57,6 +60,7 @@ export function InstallPrompt() {
             </button>
             <button
               onClick={handleDismiss}
+              aria-label="Dismiss install prompt"
               className="px-3 py-1.5 text-slate-400 hover:text-slate-200 transition-all"
             >
               <X size={14} />

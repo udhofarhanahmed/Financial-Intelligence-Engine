@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Download, FileText, FileSpreadsheet, CheckCircle2, TableProperties } from 'lucide-react';
-import { exportExcelReport, exportVectorPDFReport, exportCSVReport } from '../../utils/exporting';
 import { FinancialMetrics } from '../../types';
 import { EmptyState } from '../ui/EmptyState';
 
@@ -10,6 +9,8 @@ interface ReportsExportTabProps {
 }
 
 export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
   if (!metrics || metrics.length === 0) {
     return (
       <EmptyState
@@ -27,26 +28,28 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
     );
   }
 
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [success, setSuccess] = useState<string | null>(null);
-
-  const handleExcel = () => {
+  const handleExcel = async () => {
     if (!metrics.length) return;
+    setIsGenerating(true);
+    setSuccess(null);
     try {
+      const { exportExcelReport } = await import('../../utils/exporting');
       exportExcelReport(metrics, industry);
       setSuccess('Multi-tab Excel workbook (.xlsx) downloaded successfully');
     } catch (err) {
       console.error('Excel generation failed:', err);
     } finally {
+      setIsGenerating(false);
       setTimeout(() => setSuccess(null), 3500);
     }
   };
 
-  const handlePDF = () => {
+  const handlePDF = async () => {
     if (!metrics.length) return;
     setIsGenerating(true);
     setSuccess(null);
     try {
+      const { exportVectorPDFReport } = await import('../../utils/exporting');
       exportVectorPDFReport(metrics, industry);
       setSuccess('Audited vector PDF report downloaded successfully');
     } catch (error) {
@@ -57,11 +60,20 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
     }
   };
 
-  const handleCSV = () => {
+  const handleCSV = async () => {
     if (!metrics.length) return;
-    exportCSVReport(metrics);
-    setSuccess('RFC-4180 CSV export downloaded successfully');
-    setTimeout(() => setSuccess(null), 3500);
+    setIsGenerating(true);
+    setSuccess(null);
+    try {
+      const { exportCSVReport } = await import('../../utils/exporting');
+      exportCSVReport(metrics);
+      setSuccess('RFC-4180 CSV export downloaded successfully');
+    } catch (err) {
+      console.error('CSV generation failed:', err);
+    } finally {
+      setIsGenerating(false);
+      setTimeout(() => setSuccess(null), 3500);
+    }
   };
 
   return (
@@ -79,6 +91,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
           <button
             onClick={handleExcel}
             disabled={isGenerating || !metrics.length}
+            aria-busy={isGenerating}
             className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-emerald-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
           >
             <div className="p-3.5 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
@@ -92,7 +105,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-emerald-400">
               <Download size={14} />
-              Download XLSX
+              {isGenerating ? 'Preparing export…' : 'Download XLSX'}
             </div>
           </button>
 
@@ -100,6 +113,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
           <button
             onClick={handlePDF}
             disabled={isGenerating || !metrics.length}
+            aria-busy={isGenerating}
             className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-indigo-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
           >
             <div className="p-3.5 bg-indigo-500/10 rounded-full group-hover:bg-indigo-500/20 transition-colors">
@@ -113,7 +127,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-indigo-400">
               <Download size={14} />
-              Download PDF
+              {isGenerating ? 'Preparing export…' : 'Download PDF'}
             </div>
           </button>
 
@@ -121,6 +135,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
           <button
             onClick={handleCSV}
             disabled={isGenerating || !metrics.length}
+            aria-busy={isGenerating}
             className="flex flex-col items-center justify-between p-6 rounded-xl border-2 border-slate-700 bg-slate-800 hover:border-blue-500 hover:bg-slate-700/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group text-center min-h-[220px]"
           >
             <div className="p-3.5 bg-blue-500/10 rounded-full group-hover:bg-blue-500/20 transition-colors">
@@ -134,7 +149,7 @@ export function ReportsExportTab({ metrics, industry }: ReportsExportTabProps) {
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-blue-400">
               <Download size={14} />
-              Download CSV
+              {isGenerating ? 'Preparing export…' : 'Download CSV'}
             </div>
           </button>
         </div>
