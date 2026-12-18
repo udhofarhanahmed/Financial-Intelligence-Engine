@@ -13,16 +13,14 @@ FIE imports CSV, TSV, and Excel workbooks in the browser. It maps source columns
 - Saves projects in browser storage and supports offline use as a progressive web app.
 - Exports analysis as Excel, CSV, and PDF reports.
 
-## Portfolio artifacts
+## Related financial analysis
 
-The `portfolio/` folder leads with a sourced, real-company case study:
+The Lucky Cement FY2025–FY2026 Excel case study is maintained in its own repository, separate from this web application. It includes the dashboard, normalized CSV, screenshots, source notes, and reconciliation checks:
 
-- [Lucky Cement FY2025–FY2026 Excel dashboard](portfolio/Lucky_Cement_FY2025_FY2026_Dashboard.xlsx)
-- [Normalized Lucky Cement data CSV](portfolio/Lucky_Cement_FY2025_FY2026.csv)
-- [Case study, methods, screenshots, and CV summary](portfolio/README.md)
-- [Blank CSV template](portfolio/FIE_Actual_Data_Template.csv)
+- [Lucky Cement Financial Analysis](https://github.com/udhofarhanahmed/Lucky-Cement-Financial-Analysis)
+- [Download its normalized CSV](https://github.com/udhofarhanahmed/Lucky-Cement-Financial-Analysis/blob/main/Lucky_Cement_FY2025_FY2026.csv) to try the FIE import flow.
 
-The synthetic demo is retained for reference in [`portfolio/archive/`](portfolio/archive/); its figures are illustrative and are not real company results.
+Use the [blank CSV template](templates/FIE_Actual_Data_Template.csv) to prepare other company data. The archived synthetic workbook is retained under `archive/` and is not a real-company analysis.
 
 ## Run locally
 
